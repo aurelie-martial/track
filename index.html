@@ -176,7 +176,7 @@
             box-sizing: border-box;
         }
         .meal-field-block {
-            height: 92px; /* 3 × 28px + 2 × 4px de gap (space-y-1) */
+            height: 92px;
             box-sizing: border-box;
             overflow-y: auto;
         }
@@ -806,6 +806,10 @@
                     <div id="meal-planner-grid" class="p-4 sm:p-6 grid grid-cols-7 gap-2 sm:gap-3 min-w-[912px] sm:min-w-0">
                         <!-- Généré par JS -->
                     </div>
+                </div>
+                <div class="p-4 sm:p-6 border-t border-slate-100">
+                    <label for="meal-week-idea" class="block text-xs font-bold text-amber-800 uppercase tracking-wide mb-2">💭 Idées pour cette semaine</label>
+                    <textarea id="meal-week-idea" rows="4" onchange="updateMealWeekIdea(this.value)" placeholder="Écrire une idée..." class="w-full px-3 py-2 rounded-xl border border-amber-200 bg-amber-50/50 text-sm focus:outline-none focus:border-amber-400"></textarea>
                 </div>
             </div>
 
@@ -1710,6 +1714,7 @@
                         window.sportMeasurements = data.sportMeasurements || window.sportMeasurements;
                         window.sportActivities = data.sportActivities || window.sportActivities;
                         window.mealPlans = data.mealPlans || window.mealPlans;
+                        window.mealWeekIdeas = data.mealWeekIdeas || window.mealWeekIdeas;
                         window.sportWeekPlans = data.sportWeekPlans || window.sportWeekPlans;
                         window.sportWeekDone = data.sportWeekDone || window.sportWeekDone;
                         window.budgetTransactions = data.budgetTransactions || window.budgetTransactions;
@@ -1980,6 +1985,7 @@
                 sportMeasurements: window.sportMeasurements,
                 sportActivities: window.sportActivities,
                 mealPlans: window.mealPlans,
+                mealWeekIdeas: window.mealWeekIdeas,
                 sportWeekPlans: window.sportWeekPlans,
                 sportWeekDone: window.sportWeekDone,
                 budgetTransactions: window.budgetTransactions,
@@ -2211,6 +2217,7 @@
                 window.sportMeasurements = data.sportMeasurements || window.sportMeasurements;
                 window.sportActivities = data.sportActivities || window.sportActivities;
                 window.mealPlans = data.mealPlans || window.mealPlans;
+                window.mealWeekIdeas = data.mealWeekIdeas || window.mealWeekIdeas;
                 window.sportWeekPlans = data.sportWeekPlans || window.sportWeekPlans;
                 window.sportWeekDone = data.sportWeekDone || window.sportWeekDone;
                 window.budgetTransactions = data.budgetTransactions || window.budgetTransactions;
@@ -2358,6 +2365,7 @@
         // --- DONNÉES SEMAINIER (planning de repas) ---
         // Clé = date ISO ('YYYY-MM-DD') du jour concerné -> { lunch, dinner }
         window.mealPlans = {};
+        window.mealWeekIdeas = {}; // Clé = date ISO du lundi -> texte libre
 
         // --- DONNÉES SEMAINIER SPORT (organisation des séances) ---
         // Clé = date ISO ('YYYY-MM-DD') du jour concerné -> texte libre
@@ -4476,18 +4484,20 @@
             renderMealPlanner();
         }
 
-        // Un repas est composé de 3 champs (protéine, féculent, légumes) en temps normal, et d'un
-        // simple champ "note" en texte libre quand le repas est incertain (case cochée). emptyMeal()
-        // donne la forme vide, normalizeMeal() convertit aussi d'anciennes entrées enregistrées comme
-        // texte libre (reprises dans "note" pour ne rien perdre) vers ce nouveau format objet.
+        // Un repas = un seul bloc de texte libre ("texte"), plus un champ "note" utilisé quand le repas
+        // est incertain (case cochée). normalizeMeal() regroupe les anciennes saisies protéine /
+        // féculent / légumes dans "texte" (une ligne chacune) pour ne rien perdre.
         function emptyMeal() {
-            return { proteine: '', feculent: '', legumes: '', note: '' };
+            return { texte: '', note: '' };
         }
 
         function normalizeMeal(meal) {
             if (!meal) return emptyMeal();
-            if (typeof meal === 'string') return { proteine: '', feculent: '', legumes: '', note: meal };
-            return { proteine: meal.proteine || '', feculent: meal.feculent || '', legumes: meal.legumes || '', note: meal.note || '' };
+            if (typeof meal === 'string') return { texte: '', note: meal };
+            const texte = typeof meal.texte === 'string'
+                ? meal.texte
+                : [meal.proteine, meal.feculent, meal.legumes].filter(v => v && v.trim()).join('\n');
+            return { texte: texte, note: meal.note || '' };
         }
 
         function updateMealPlan(dateStr, field, component, value) {
@@ -4516,9 +4526,7 @@
             const plan = window.mealPlans[dateStr] || { lunch: emptyMeal(), dinner: emptyMeal() };
             const meal = normalizeMeal(plan[field]);
             window.mealClipboard = {
-                proteine: meal.proteine,
-                feculent: meal.feculent,
-                legumes: meal.legumes,
+                texte: meal.texte,
                 note: meal.note,
                 isUnknown: !!plan[field + 'Unknown']
             };
@@ -4531,9 +4539,7 @@
 
             const clip = window.mealClipboard;
             window.mealPlans[dateStr][field] = {
-                proteine: clip.proteine,
-                feculent: clip.feculent,
-                legumes: clip.legumes,
+                texte: clip.texte,
                 note: clip.note
             };
             window.mealPlans[dateStr][field + 'Unknown'] = clip.isUnknown;
@@ -4582,8 +4588,8 @@
                 const dateStr = formatDateISO(d);
                 const source = window.mealWeekClipboard.days[i];
                 window.mealPlans[dateStr] = {
-                    lunch: { proteine: source.lunch.proteine, feculent: source.lunch.feculent, legumes: source.lunch.legumes, note: source.lunch.note },
-                    dinner: { proteine: source.dinner.proteine, feculent: source.dinner.feculent, legumes: source.dinner.legumes, note: source.dinner.note },
+                    lunch: { texte: source.lunch.texte, note: source.lunch.note },
+                    dinner: { texte: source.dinner.texte, note: source.dinner.note },
                     lunchUnknown: source.lunchUnknown,
                     dinnerUnknown: source.dinnerUnknown
                 };
@@ -4610,7 +4616,7 @@
         function fillMealWeekRandom() {
             const pool = getDistinctMealsFromPlanner(null, null);
             if (pool.length === 0) {
-                alert("Aucun repas n'est encore saisi dans le semainier pour piocher au hasard. Remplis quelques repas (protéine/féculent/légumes) d'abord, puis réessaie.");
+                alert("Aucun repas n'est encore saisi dans le semainier pour piocher au hasard. Remplis quelques repas d'abord, puis réessaie.");
                 return;
             }
 
@@ -4632,7 +4638,7 @@
                     if (idx >= shuffled.length) { shuffled = shuffleArray(pool); idx = 0; } // réserve épuisée : on repioche
                     const pick = shuffled[idx++];
                     const existingNote = normalizeMeal(window.mealPlans[dateStr][field]).note;
-                    window.mealPlans[dateStr][field] = { proteine: pick.proteine, feculent: pick.feculent, legumes: pick.legumes, note: existingNote };
+                    window.mealPlans[dateStr][field] = { texte: pick.texte, note: existingNote };
                     window.mealPlans[dateStr][field + 'Unknown'] = false;
                 });
             }
@@ -4651,11 +4657,15 @@
         }
 
         const mealDayHeaders = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
-        const mealComponents = [
-            { key: 'proteine', label: 'Protéine' },
-            { key: 'feculent', label: 'Féculent' },
-            { key: 'legumes', label: 'Légumes' }
-        ];
+        function escapeMealText(v) {
+            return String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        // Bloc "Idées pour cette semaine" : texte libre, un par semaine (clé = date du lundi).
+        function updateMealWeekIdea(value) {
+            window.mealWeekIdeas[formatDateISO(getMealWeekMonday())] = value;
+            saveData();
+        }
 
         function renderMealPlanner() {
             const grid = document.getElementById('meal-planner-grid');
@@ -4681,15 +4691,11 @@
             // si du contenu existe, donc on ne peut déplacer que du contenu déjà saisi (une case vide
             // reste un simple champ de saisie, mais reste une cible de dépose valide).
             const mealSlotHtml = (dateStr, field, label, meal, isUnknown) => {
-                const hasContent = isUnknown ? !!meal.note : !!(meal.proteine || meal.feculent || meal.legumes);
+                const hasContent = isUnknown ? !!meal.note : !!meal.texte;
                 const noteBorderClass = meal.note ? 'border-slate-500' : 'border-slate-200';
                 const bodyHtml = isUnknown
                     ? `<textarea placeholder="..." onchange="updateMealPlan('${dateStr}', '${field}', 'note', this.value)" class="meal-field-block compact-textarea w-full px-2 py-1 rounded-lg border ${noteBorderClass} text-[11px] focus:outline-none focus:border-amber-400 bg-slate-200 text-slate-500 resize-none overflow-y-auto">${meal.note || ''}</textarea>`
-                    : `<div class="space-y-1">
-                        ${mealComponents.map(c => `
-                            <input type="text" value="${(meal[c.key] || '').replace(/"/g, '&quot;')}" placeholder="${c.label}" onchange="updateMealPlan('${dateStr}', '${field}', '${c.key}', this.value)" class="meal-field-input compact-textarea w-full px-2 rounded-lg border ${meal[c.key] ? 'border-slate-500' : 'border-slate-200'} text-[11px] focus:outline-none focus:border-amber-400 bg-white">
-                        `).join('')}
-                    </div>`;
+                    : `<textarea placeholder="Repas..." onchange="updateMealPlan('${dateStr}', '${field}', 'texte', this.value)" class="meal-field-block compact-textarea w-full px-2 py-1 rounded-lg border ${meal.texte ? 'border-slate-500' : 'border-slate-200'} text-[11px] focus:outline-none focus:border-amber-400 bg-white resize-none overflow-y-auto">${escapeMealText(meal.texte)}</textarea>`;
                 // Le petit ⠿ (déplacer vers un autre jour) est toujours réservé dans la mise en page
                 // (juste rendu invisible s'il n'y a rien à déplacer), pour que la ligne d'en-tête ne
                 // se décale jamais selon que le créneau soit rempli ou non.
@@ -4750,6 +4756,9 @@
 
             grid.innerHTML = html;
 
+            const ideaBox = document.getElementById('meal-week-idea');
+            if (ideaBox) ideaBox.value = window.mealWeekIdeas[formatDateISO(monday)] || '';
+
             requestAnimationFrame(scrollMealPlannerToToday);
         }
 
@@ -4789,9 +4798,9 @@
                     if (dateStr === excludeDateStr && field === excludeField) return; // pas le creneau qu'on remplit
                     if (plan[field + 'Unknown']) return; // repas "incertain" (texte libre) : pas exploitable
                     const meal = normalizeMeal(plan[field]);
-                    if (!meal.proteine && !meal.feculent && !meal.legumes) return; // creneau vide
+                    if (!meal.texte.trim()) return; // creneau vide
 
-                    const key = [meal.proteine, meal.feculent, meal.legumes].join('|').toLowerCase();
+                    const key = meal.texte.trim().toLowerCase();
                     if (seen.has(key)) return; // evite les doublons exacts dans la liste de tirage
                     seen.add(key);
                     pool.push(meal);
@@ -4808,7 +4817,7 @@
         function openMealRecipeSuggestions(dateStr, field) {
             const pool = getDistinctMealsFromPlanner(dateStr, field);
             if (pool.length === 0) {
-                alert("Aucun autre repas n'est encore saisi dans le semainier pour piocher une suggestion. Remplis quelques repas (proteine/feculent/legumes), puis reessaie.");
+                alert("Aucun autre repas n'est encore saisi dans le semainier pour piocher une suggestion. Remplis quelques repas, puis reessaie.");
                 return;
             }
 
@@ -4818,9 +4827,7 @@
             const existingNote = normalizeMeal(window.mealPlans[dateStr][field]).note;
 
             window.mealPlans[dateStr][field] = {
-                proteine: pick.proteine,
-                feculent: pick.feculent,
-                legumes: pick.legumes,
+                texte: pick.texte,
                 note: existingNote
             };
             window.mealPlans[dateStr][field + 'Unknown'] = false;
