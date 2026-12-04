@@ -799,24 +799,25 @@
 
             <!-- Semainier / Planning de repas de la semaine -->
             <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-                <div class="p-4 sm:p-6 bg-slate-50/50 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div class="p-4 sm:p-6 bg-slate-50/50 border-b border-slate-100 flex flex-col items-center gap-3">
+                    <div class="flex items-center justify-center gap-1.5 sm:gap-2">
+                        <button onclick="navigateMealWeek(-1)" class="px-2 sm:px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg shadow-xs font-bold text-sm transition-colors">←</button>
+                        <span id="meal-week-label" class="text-xs sm:text-sm font-bold text-amber-700 min-w-[140px] text-center"></span>
+                        <button onclick="navigateMealWeek(1)" class="px-2 sm:px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg shadow-xs font-bold text-sm transition-colors">→</button>
+                    </div>
                     <div class="flex flex-nowrap items-center gap-1.5 sm:gap-2 max-w-full overflow-x-auto pb-1">
                         <button onclick="openMealListModal()" class="px-2.5 sm:px-3 py-1.5 bg-white hover:bg-amber-50 border border-amber-200 text-amber-600 rounded-lg shadow-xs text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap shrink-0" title="Voir, corriger ou supprimer les repas déjà saisis">Liste</button>
                         <button onclick="fillMealWeekRandom()" class="px-2.5 sm:px-3 py-1.5 bg-white hover:bg-amber-50 border border-amber-200 text-amber-600 rounded-lg shadow-xs text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap shrink-0" title="Remplir toute la semaine avec des repas piochés au hasard dans le semainier">Remplir</button>
                         <button onclick="clearMealWeek()" class="px-2.5 sm:px-3 py-1.5 bg-white hover:bg-amber-50 border border-amber-200 text-amber-600 rounded-lg shadow-xs text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap shrink-0" title="Effacer tous les repas de la semaine affichée">Effacer</button>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                        <button onclick="navigateMealWeek(-1)" class="px-2 sm:px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg shadow-xs font-bold text-sm transition-colors">←</button>
-                        <span id="meal-week-label" class="text-xs sm:text-sm font-bold text-amber-700 min-w-[140px] text-center"></span>
-                        <span id="meal-week-son" class="hidden px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap"></span>
-                        <button onclick="navigateMealWeek(1)" class="px-2 sm:px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg shadow-xs font-bold text-sm transition-colors">→</button>
-                        <button onclick="goToMealCurrentWeek()" class="ml-1 px-2 sm:px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap">Semaine en cours</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
                     <div id="meal-planner-grid" class="p-4 sm:p-6 grid grid-cols-7 gap-2 sm:gap-3 min-w-[912px] sm:min-w-0">
                         <!-- Généré par JS -->
                     </div>
+                </div>
+                <div class="flex justify-center px-4 pb-4">
+                    <span id="meal-week-son" class="hidden px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap"></span>
                 </div>
                 <div class="p-4 sm:p-6 border-t border-slate-100">
                     <label for="meal-week-idea" class="block text-xs font-bold text-amber-800 uppercase tracking-wide mb-2">💭 Idées pour cette semaine</label>
