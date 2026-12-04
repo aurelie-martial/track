@@ -1716,6 +1716,7 @@
                         window.sportActivities = data.sportActivities || window.sportActivities;
                         window.mealPlans = data.mealPlans || window.mealPlans;
                         window.mealWeekIdeas = data.mealWeekIdeas || window.mealWeekIdeas;
+                        window.mealNoSon = data.mealNoSon || window.mealNoSon;
                         window.sportWeekPlans = data.sportWeekPlans || window.sportWeekPlans;
                         window.sportWeekDone = data.sportWeekDone || window.sportWeekDone;
                         window.budgetTransactions = data.budgetTransactions || window.budgetTransactions;
@@ -1987,6 +1988,7 @@
                 sportActivities: window.sportActivities,
                 mealPlans: window.mealPlans,
                 mealWeekIdeas: window.mealWeekIdeas,
+                mealNoSon: window.mealNoSon,
                 sportWeekPlans: window.sportWeekPlans,
                 sportWeekDone: window.sportWeekDone,
                 budgetTransactions: window.budgetTransactions,
@@ -2219,6 +2221,7 @@
                 window.sportActivities = data.sportActivities || window.sportActivities;
                 window.mealPlans = data.mealPlans || window.mealPlans;
                 window.mealWeekIdeas = data.mealWeekIdeas || window.mealWeekIdeas;
+                window.mealNoSon = data.mealNoSon || window.mealNoSon;
                 window.sportWeekPlans = data.sportWeekPlans || window.sportWeekPlans;
                 window.sportWeekDone = data.sportWeekDone || window.sportWeekDone;
                 window.budgetTransactions = data.budgetTransactions || window.budgetTransactions;
@@ -2367,6 +2370,7 @@
         // Clé = date ISO ('YYYY-MM-DD') du jour concerné -> { lunch, dinner }
         window.mealPlans = {};
         window.mealWeekIdeas = {}; // Clé = date ISO du lundi -> texte libre
+        window.mealNoSon = {}; // Repas à ne pas proposer les jours avec Nahil : clé du repas -> true
 
         // --- DONNÉES SEMAINIER SPORT (organisation des séances) ---
         // Clé = date ISO ('YYYY-MM-DD') du jour concerné -> texte libre
@@ -4665,6 +4669,29 @@
             return candidates.find(m => !getMealElements(m.texte).some(e => used.has(e)));
         }
 
+        // Repas « sans Nahil » : le marquage porte sur le plat (tous les créneaux au même contenu), et
+        // les tirages au hasard l'écartent les jours couverts par une période « Mon fils » de l'agenda.
+        function getMealKey(texte) {
+            return getMealElements(texte).sort().join(' ');
+        }
+
+        function isMealNoSon(texte) {
+            return !!window.mealNoSon[getMealKey(texte)];
+        }
+
+        function toggleMealNoSon(dateStr, field) {
+            const key = getMealKey(normalizeMeal((window.mealPlans[dateStr] || {})[field]).texte);
+            if (!key) return;
+            if (window.mealNoSon[key]) delete window.mealNoSon[key];
+            else window.mealNoSon[key] = true;
+            saveData();
+            renderMealPlanner();
+        }
+
+        function isMealAllowedOn(meal, dateStr) {
+            return !(isMealNoSon(meal.texte) && isSonDay(new Date(dateStr + 'T12:00:00')));
+        }
+
         function fillMealWeekRandom() {
             const pool = getDistinctMealsFromPlanner(null, null);
             if (pool.length === 0) {
@@ -4676,45 +4703,43 @@
             const weekLabel = label ? label.innerText : 'cette semaine';
             if (!confirm(`Remplir tous les repas de la semaine du ${weekLabel} avec des repas piochés au hasard dans le semainier ? Le contenu actuel de cette semaine sera écrasé.`)) return;
 
-            // Plusieurs tirages : on garde celui qui remplit le plus de créneaux sans répétition.
-            let best = [];
-            for (let essai = 0; essai < 50 && best.length < 14; essai++) {
-                const used = new Set();
-                const picks = [];
-                shuffleArray(pool).forEach(meal => {
-                    if (picks.length >= 14 || !pickMealWithoutRepeat([meal], used)) return;
-                    picks.push(meal);
-                    getMealElements(meal.texte).forEach(e => used.add(e));
-                });
-                if (picks.length > best.length) best = picks;
-            }
-
-            // Si la semaine ne peut pas être complétée, les créneaux restants sont laissés vides, et
-            // répartis au hasard dans la semaine.
-            const slots = shuffleArray(Array.from({ length: 14 }, (_, i) => best[i] || null));
-
             const monday = getMealWeekMonday();
-            let idx = 0;
-
+            const slots = [];
             for (let i = 0; i < 7; i++) {
                 const d = new Date(monday);
                 d.setDate(monday.getDate() + i);
-                const dateStr = formatDateISO(d);
-                if (!window.mealPlans[dateStr]) window.mealPlans[dateStr] = { lunch: emptyMeal(), dinner: emptyMeal() };
-
-                ['lunch', 'dinner'].forEach(field => {
-                    const pick = slots[idx++];
-                    const existingNote = normalizeMeal(window.mealPlans[dateStr][field]).note;
-                    window.mealPlans[dateStr][field] = { texte: pick ? pick.texte : '', note: existingNote };
-                    window.mealPlans[dateStr][field + 'Unknown'] = false;
-                });
+                ['lunch', 'dinner'].forEach(field => slots.push({ dateStr: formatDateISO(d), field }));
             }
+
+            // Plusieurs tirages : on garde celui qui remplit le plus de créneaux sans répétition.
+            let best = new Map();
+            for (let essai = 0; essai < 50 && best.size < slots.length; essai++) {
+                const used = new Set();
+                const picks = new Map();
+                shuffleArray(slots).forEach(slot => {
+                    const allowed = shuffleArray(pool).filter(m => isMealAllowedOn(m, slot.dateStr));
+                    const meal = pickMealWithoutRepeat(allowed, used);
+                    if (!meal) return;
+                    picks.set(slot, meal);
+                    getMealElements(meal.texte).forEach(e => used.add(e));
+                });
+                if (picks.size > best.size) best = picks;
+            }
+
+            slots.forEach(slot => {
+                const { dateStr, field } = slot;
+                if (!window.mealPlans[dateStr]) window.mealPlans[dateStr] = { lunch: emptyMeal(), dinner: emptyMeal() };
+                const pick = best.get(slot);
+                const existingNote = normalizeMeal(window.mealPlans[dateStr][field]).note;
+                window.mealPlans[dateStr][field] = { texte: pick ? pick.texte : '', note: existingNote };
+                window.mealPlans[dateStr][field + 'Unknown'] = false;
+            });
 
             saveData();
             renderMealPlanner();
 
-            if (best.length < 14) {
-                alert(`${14 - best.length} case(s) laissée(s) vide(s) : pas assez de repas différents pour compléter la semaine sans répétition.`);
+            if (best.size < slots.length) {
+                alert(`${slots.length - best.size} case(s) laissée(s) vide(s) : pas assez de repas différents pour compléter la semaine.`);
             }
         }
 
@@ -4799,6 +4824,7 @@
                                 </span>
                             </div>
                             ${bodyHtml}
+                            ${!isUnknown && getMealKey(meal.texte) ? `<button type="button" onclick="toggleMealNoSon('${dateStr}', '${field}')" class="w-full mt-0.5 rounded text-[9px] font-semibold transition-colors ${isMealNoSon(meal.texte) ? 'bg-indigo-100 text-indigo-700' : 'text-slate-400 hover:text-indigo-500'}" title="Ne pas proposer ce repas au hasard les jours où Nahil est avec moi">${isMealNoSon(meal.texte) ? '✓ Sans Nahil' : 'Sans Nahil ?'}</button>` : ''}
                             <button type="button" onclick="swapMealSlot('${dateStr}', '${field}')" class="w-full mt-0.5 rounded text-[9px] font-semibold transition-colors ${isSwapSource ? 'bg-amber-500 text-white' : window.mealSwapSource ? 'bg-amber-100 text-amber-700' : 'text-slate-400 hover:text-amber-500'}">${isSwapSource ? '✕ Annuler' : window.mealSwapSource ? '⇄ Échanger ici' : '⇄ Intervertir'}</button>
                         </div>
                     </div>
@@ -4908,7 +4934,7 @@
                     getMealElements(normalizeMeal(plan[f]).texte).forEach(e => used.add(e));
                 });
             }
-            const pick = pickMealWithoutRepeat(shuffleArray(pool), used);
+            const pick = pickMealWithoutRepeat(shuffleArray(pool).filter(m => isMealAllowedOn(m, dateStr)), used);
             if (!pick) {
                 alert("Aucun repas déjà saisi ne peut être ajouté sans répéter un élément de cette semaine.");
                 return;
