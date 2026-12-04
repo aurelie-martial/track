@@ -1,0 +1,30 @@
+# Installe uniquement la fonction de notification (codebase « notifications ») : les autres
+# fonctions du projet Firebase ne sont pas concernées.
+name: Deploy notification function
+
+on:
+  push:
+    branches: ["main"]
+    paths: ["notif-functions/**", "firebase.json", ".github/workflows/deploy-notif.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+        working-directory: notif-functions
+      - name: Deploy
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SERVICE_ACCOUNT" ]; then echo "Secret FIREBASE_SERVICE_ACCOUNT manquant."; exit 1; fi
+          printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" npx --yes firebase-tools@14 deploy --only functions:notifications --project lilytracker-995a0 --non-interactive --force

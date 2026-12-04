@@ -824,6 +824,14 @@
                 </div>
             </div>
 
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 flex flex-wrap items-center gap-3">
+                <span class="text-sm font-bold text-slate-800">🔔 Au menu aujourd'hui</span>
+                <label class="text-xs text-slate-500">à <select id="menu-notif-hour" onchange="setMenuNotifHour(this.value)" class="px-2 py-1 rounded-lg border border-slate-200 bg-white"></select></label>
+                <button type="button" onclick="enableMenuNotif()" class="px-3 py-1.5 bg-white hover:bg-amber-50 border border-amber-200 text-amber-600 rounded-lg text-xs font-semibold">Activer sur cet appareil</button>
+                <button type="button" id="menu-notif-off" onclick="disableMenuNotif()" class="hidden text-xs font-semibold text-slate-400 hover:text-rose-500 underline">Désactiver</button>
+                <span id="menu-notif-status" class="text-xs text-slate-400"></span>
+            </div>
+
             <div class="flex justify-start gap-2">
                 <button onclick="openRecipeModal()" class="bg-amber-500 hover:bg-amber-600 text-white font-medium px-4 py-2 rounded-xl text-sm transition-colors flex items-center gap-1.5 shadow-xs">
                     ➕ Nouvelle Recette
@@ -1524,6 +1532,7 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getFirestore, doc, onSnapshot, setDoc, updateDoc, getDocFromServer, getDoc, getDocs, collection, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
         import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getMessaging, getToken } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging.js";
         import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-functions.js";
 
         // ==== CONFIGURATION WITHINGS (à compléter — voir WITHINGS_SETUP.md) ====
@@ -1544,6 +1553,32 @@
         };
 
         const app = initializeApp(firebaseConfig);
+
+        // Notification « Au menu aujourd'hui » : enregistre cet appareil. La demande d'autorisation
+        // doit rester la toute première action après le clic (exigence de l'iPhone).
+        const VAPID_PUBLIC_KEY = "BIv56gfuTi1emUufLfDdtWZj1ygK44d_psRSWm-44REiVwZdP5fI70VyyKmzSzBfYSDitL5yYWIxYS5rtormAGU";
+        window.enableMenuNotif = async function () {
+            if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+                alert("Cet appareil ne permet pas les notifications ici. Sur iPhone, ouvre LilyTracker depuis l'icône de l'écran d'accueil.");
+                return;
+            }
+            try {
+                if (await Notification.requestPermission() !== 'granted') {
+                    alert("Notifications refusées : autorise-les dans les réglages du téléphone.");
+                    return;
+                }
+                await navigator.serviceWorker.register('./firebase-messaging-sw.js');
+                const registration = await navigator.serviceWorker.ready;
+                const token = await getToken(getMessaging(app), { vapidKey: VAPID_PUBLIC_KEY, serviceWorkerRegistration: registration });
+                const others = (window.menuNotif.tokens || []).filter(t => t !== token);
+                window.menuNotif = { ...window.menuNotif, enabled: true, tokens: [...others, token].slice(-3) };
+                await window.saveData();
+                window.updateMenuNotifBox();
+            } catch (err) {
+                console.error("Activation des notifications impossible :", err);
+                alert("⚠️ Activation impossible : " + err.message);
+            }
+        };
         const db = getFirestore(app);
         const auth = getAuth(app);
         const functionsInstance = getFunctions(app); // région par défaut us-central1 (adapte si tu as déployé ailleurs)
@@ -1727,6 +1762,7 @@
                         window.moodHistory = data.moodHistory || window.moodHistory;
                         window.moodComments = data.moodComments || window.moodComments;
                         window.moodAreas = data.moodAreas || window.moodAreas;
+                        window.menuNotif = data.menuNotif || window.menuNotif;
                         window.habitRestDays = data.habitRestDays || window.habitRestDays;
                         window.todoData = data.todoData || window.todoData;
                         window.todoStarBlocks = data.todoStarBlocks || window.todoStarBlocks;
@@ -2003,6 +2039,7 @@
                 moodHistory: window.moodHistory,
                 moodComments: window.moodComments,
                 moodAreas: window.moodAreas,
+                menuNotif: window.menuNotif,
                 habitRestDays: window.habitRestDays,
                 todoData: window.todoData,
                 todoStarBlocks: window.todoStarBlocks,
@@ -2230,6 +2267,7 @@
                 window.moodHistory = data.moodHistory || window.moodHistory;
                 window.moodComments = data.moodComments || window.moodComments;
                 window.moodAreas = data.moodAreas || window.moodAreas;
+                window.menuNotif = data.menuNotif || window.menuNotif;
                 window.habitRestDays = data.habitRestDays || window.habitRestDays;
                 window.todoData = data.todoData || window.todoData;
                 window.todoStarBlocks = data.todoStarBlocks || window.todoStarBlocks;
@@ -2404,6 +2442,7 @@
         // Clé = date ISO ('YYYY-MM-DD') du jour concerné -> { lunch, dinner }
         window.mealPlans = {};
         window.mealWeekIdeas = {}; // Clé = date ISO du lundi -> texte libre
+        window.menuNotif = { enabled: false, hour: 8, tokens: [] }; // notification « Au menu aujourd'hui »
         window.mealNoSon = {}; // Repas à ne pas proposer les jours avec Nahil : clé du repas -> true
 
         // --- DONNÉES SEMAINIER SPORT (organisation des séances) ---
@@ -4996,6 +5035,29 @@
             badge.innerText = days === 0 ? 'Sans Nahil' : days === 7 ? '👦 Avec Nahil' : `👦 Avec Nahil (${days} j)`;
         }
 
+        // Réglages de la notification quotidienne (l'envoi est fait par notif-functions/).
+        function updateMenuNotifBox() {
+            const select = document.getElementById('menu-notif-hour');
+            if (!select) return;
+            if (!select.options.length) {
+                for (let h = 5; h <= 21; h++) select.add(new Option(`${h} h`, h));
+            }
+            select.value = window.menuNotif.hour;
+            document.getElementById('menu-notif-off').classList.toggle('hidden', !window.menuNotif.enabled);
+            document.getElementById('menu-notif-status').innerText = window.menuNotif.enabled ? 'Activée' : 'Désactivée';
+        }
+
+        function setMenuNotifHour(value) {
+            window.menuNotif = { ...window.menuNotif, hour: Number(value) };
+            saveData();
+        }
+
+        function disableMenuNotif() {
+            window.menuNotif = { ...window.menuNotif, enabled: false, tokens: [] };
+            saveData();
+            updateMenuNotifBox();
+        }
+
         function renderMealPlanner() {
             const grid = document.getElementById('meal-planner-grid');
             const label = document.getElementById('meal-week-label');
@@ -5088,6 +5150,7 @@
             grid.innerHTML = html;
 
             updateMealWeekSonBadge();
+            updateMenuNotifBox();
             const ideaBox = document.getElementById('meal-week-idea');
             if (ideaBox) ideaBox.value = window.mealWeekIdeas[formatDateISO(monday)] || '';
 
