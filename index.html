@@ -796,9 +796,10 @@
                         <button id="btn-paste-meal-week" onclick="pasteMealWeek()" class="hidden px-2.5 sm:px-3 py-1.5 bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-600 rounded-lg shadow-xs text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap" title="Coller la semaine copiée ici (remplace cette semaine)">📥 Coller la semaine</button>
                         <button onclick="fillMealWeekRandom()" class="px-2.5 sm:px-3 py-1.5 bg-white hover:bg-amber-50 border border-amber-200 text-amber-600 rounded-lg shadow-xs text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap" title="Remplir toute la semaine avec des repas piochés au hasard dans le semainier">🎲 Remplir au hasard</button>
                     </div>
-                    <div class="flex items-center gap-1.5 sm:gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                         <button onclick="navigateMealWeek(-1)" class="px-2 sm:px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg shadow-xs font-bold text-sm transition-colors">←</button>
                         <span id="meal-week-label" class="text-xs sm:text-sm font-bold text-amber-700 min-w-[140px] text-center"></span>
+                        <span id="meal-week-son" class="hidden px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap"></span>
                         <button onclick="navigateMealWeek(1)" class="px-2 sm:px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg shadow-xs font-bold text-sm transition-colors">→</button>
                         <button onclick="goToMealCurrentWeek()" class="ml-1 px-2 sm:px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap">Semaine en cours</button>
                     </div>
@@ -1881,6 +1882,7 @@
                 if (snap.metadata.hasPendingWrites) return;
                 window.foreignJkmeEvents = snap.exists() ? (snap.data().days || {}) : {};
                 if (typeof renderAgenda === 'function') renderAgenda();
+                if (typeof updateMealWeekSonBadge === 'function') updateMealWeekSonBadge();
                 // Les habitudes « avec mon fils » dépendent des périodes « Mon fils » (type garde)
                 if (typeof renderHabits === 'function') renderHabits();
                 if (window.agendaDayModalDate && typeof openAgendaDayModal === 'function') {
@@ -2588,6 +2590,7 @@
                 requestAnimationFrame(renderSportWeekPlanner);
             }
 
+            if (subtabId === 'recipes' && typeof updateMealWeekSonBadge === 'function') updateMealWeekSonBadge();
             if (subtabId === 'recipes' && typeof scrollMealPlannerToToday === 'function') {
                 requestAnimationFrame(scrollMealPlannerToToday);
             }
@@ -4781,6 +4784,25 @@
             saveData();
         }
 
+        // Badge à côté de la semaine affichée : avec ou sans Nahil, d'après les périodes « Mon fils »
+        // de l'agenda. Masqué tant qu'aucune période n'est chargée, pour ne rien affirmer à tort.
+        function updateMealWeekSonBadge() {
+            const badge = document.getElementById('meal-week-son');
+            if (!badge) return;
+            const known = Object.values(window.foreignJkmeEvents || {}).some(list => (list || []).some(ev => ev.type === 'garde'));
+            const monday = getMealWeekMonday();
+            let days = 0;
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(monday);
+                d.setDate(monday.getDate() + i);
+                if (isSonDay(d)) days++;
+            }
+            badge.classList.toggle('hidden', !known);
+            badge.classList.remove('bg-indigo-100', 'text-indigo-700', 'bg-slate-200', 'text-slate-600');
+            badge.classList.add(...(days ? ['bg-indigo-100', 'text-indigo-700'] : ['bg-slate-200', 'text-slate-600']));
+            badge.innerText = days === 0 ? 'Sans Nahil' : days === 7 ? '👦 Avec Nahil' : `👦 Avec Nahil (${days} j)`;
+        }
+
         function renderMealPlanner() {
             const grid = document.getElementById('meal-planner-grid');
             const label = document.getElementById('meal-week-label');
@@ -4873,6 +4895,7 @@
 
             grid.innerHTML = html;
 
+            updateMealWeekSonBadge();
             const ideaBox = document.getElementById('meal-week-idea');
             if (ideaBox) ideaBox.value = window.mealWeekIdeas[formatDateISO(monday)] || '';
 
