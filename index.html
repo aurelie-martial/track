@@ -4699,13 +4699,14 @@
             return !!window.mealNoSon[getMealKey(texte)];
         }
 
-        function toggleMealNoSon(dateStr, field) {
-            const key = getMealKey(normalizeMeal((window.mealPlans[dateStr] || {})[field]).texte);
+        function toggleMealNoSon(index) {
+            const entry = mealListEntries[index];
+            const key = entry ? getMealKey(entry.texte) : '';
             if (!key) return;
             if (window.mealNoSon[key]) delete window.mealNoSon[key];
             else window.mealNoSon[key] = true;
             saveData();
-            renderMealPlanner();
+            renderMealList();
         }
 
         // Deux répertoires de repas : les jours avec Nahil (période « Mon fils » de l'agenda) et les
@@ -4835,7 +4836,9 @@
                 <div class="flex items-start gap-2 border border-slate-100 rounded-xl p-2">
                     <div class="flex-1 min-w-0">
                         <textarea rows="${Math.min(3, m.texte.split('\n').length)}" onchange="renameMeal(${i}, this.value)" class="w-full px-2 py-1 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-amber-400 resize-none">${escapeMealText(m.texte)}</textarea>
-                        <div class="text-[10px] text-slate-400">${m.slots.length} fois${isMealNoSon(m.texte) ? ' · Sans Nahil' : ''}</div>
+                        <div class="flex items-center gap-2 text-[10px] text-slate-400">${m.slots.length} fois
+                            <button type="button" onclick="toggleMealNoSon(${i})" class="px-1.5 rounded font-semibold ${isMealNoSon(m.texte) ? 'bg-indigo-100 text-indigo-700' : 'hover:text-indigo-500'}" title="Ne pas proposer ce repas au hasard les jours avec Nahil">${isMealNoSon(m.texte) ? '✓ Sans Nahil' : 'Sans Nahil ?'}</button>
+                        </div>
                     </div>
                     <button type="button" onclick="deleteMealEverywhere(${i})" class="text-slate-400 hover:text-rose-500 p-1.5 text-sm" title="Supprimer ce repas">🗑️</button>
                 </div>
@@ -4974,7 +4977,6 @@
                                 </span>
                             </div>
                             ${bodyHtml}
-                            ${!isUnknown && getMealKey(meal.texte) ? `<button type="button" onclick="toggleMealNoSon('${dateStr}', '${field}')" class="w-full mt-0.5 rounded text-[9px] font-semibold transition-colors ${isMealNoSon(meal.texte) ? 'bg-indigo-100 text-indigo-700' : 'text-slate-400 hover:text-indigo-500'}" title="Ne pas proposer ce repas au hasard les jours où Nahil est avec moi">${isMealNoSon(meal.texte) ? '✓ Sans Nahil' : 'Sans Nahil ?'}</button>` : ''}
                             <button type="button" onclick="swapMealSlot('${dateStr}', '${field}')" class="w-full mt-0.5 rounded text-[9px] font-semibold transition-colors ${isSwapSource ? 'bg-amber-500 text-white' : window.mealSwapSource ? 'bg-amber-100 text-amber-700' : 'text-slate-400 hover:text-amber-500'}">${isSwapSource ? '✕ Annuler' : window.mealSwapSource ? '⇄ Échanger ici' : '⇄ Intervertir'}</button>
                         </div>
                     </div>
