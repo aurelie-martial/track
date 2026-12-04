@@ -4549,6 +4549,37 @@
             renderMealPlanner();
         }
 
+        // Intervertir deux repas : un premier clic sur ⇄ sélectionne un créneau, un second clic sur un
+        // autre créneau (même d'une autre semaine) échange leur texte, leur note et leur statut
+        // "incertain". Un second clic sur le même créneau annule.
+        window.mealSwapSource = null;
+
+        function swapMealSlot(dateStr, field) {
+            const source = window.mealSwapSource;
+            if (!source) {
+                window.mealSwapSource = { dateStr, field };
+            } else {
+                window.mealSwapSource = null;
+                if (source.dateStr !== dateStr || source.field !== field) {
+                    [source.dateStr, dateStr].forEach(d => {
+                        if (!window.mealPlans[d]) window.mealPlans[d] = { lunch: emptyMeal(), dinner: emptyMeal() };
+                    });
+                    const a = window.mealPlans[source.dateStr];
+                    const b = window.mealPlans[dateStr];
+                    const mealA = normalizeMeal(a[source.field]);
+                    const mealB = normalizeMeal(b[field]);
+                    const unknownA = !!a[source.field + 'Unknown'];
+                    const unknownB = !!b[field + 'Unknown'];
+                    a[source.field] = mealB;
+                    a[source.field + 'Unknown'] = unknownB;
+                    b[field] = mealA;
+                    b[field + 'Unknown'] = unknownA;
+                    saveData();
+                }
+            }
+            renderMealPlanner();
+        }
+
         // Copier-coller d'une semaine ENTIÈRE de repas (les 7 jours affichés) vers une autre semaine.
         // Presse-papier en mémoire uniquement (comme le copier-coller d'un créneau), remis à zéro au
         // rechargement de la page. Le collage remplace entièrement les 7 jours de la semaine affichée
@@ -4743,6 +4774,7 @@
                 // (window.mealClipboard) est un simple objet en mémoire (pas sauvegardé), donc le lien
                 // "Coller" n'apparaît que tant qu'un copier a été fait dans la session en cours. Le
                 // glisser-déposer a été retiré : copier-coller suffit et évite les échanges accidentels.
+                const isSwapSource = !!window.mealSwapSource && window.mealSwapSource.dateStr === dateStr && window.mealSwapSource.field === field;
                 const copyPasteHtml = `
                     <button type="button" onclick="openMealRecipeSuggestions('${dateStr}', '${field}')" class="text-slate-300 hover:text-amber-500 transition-colors shrink-0" title="Piocher un repas au hasard parmi ceux déjà saisis dans le semainier">💡</button>
                     <button type="button" onclick="copyMealSlot('${dateStr}', '${field}')" class="text-[9px] font-semibold text-slate-400 hover:text-amber-500 transition-colors shrink-0" title="Copier ce repas">Copier</button>
@@ -4767,6 +4799,7 @@
                                 </span>
                             </div>
                             ${bodyHtml}
+                            <button type="button" onclick="swapMealSlot('${dateStr}', '${field}')" class="w-full mt-0.5 rounded text-[9px] font-semibold transition-colors ${isSwapSource ? 'bg-amber-500 text-white' : window.mealSwapSource ? 'bg-amber-100 text-amber-700' : 'text-slate-400 hover:text-amber-500'}">${isSwapSource ? '✕ Annuler' : window.mealSwapSource ? '⇄ Échanger ici' : '⇄ Intervertir'}</button>
                         </div>
                     </div>
                 `;
