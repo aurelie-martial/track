@@ -374,6 +374,14 @@
             <!-- SOUS-ONGLET: HABITUDES -->
             <div id="subtab-habits" class="subtab-content active space-y-8">
 
+            <label id="habit-rest-today" class="flex items-center gap-3 rounded-2xl border border-amber-200 bg-white p-4 cursor-pointer">
+                <input type="checkbox" id="habit-rest-today-checkbox" onchange="toggleHabitRestToday()" class="w-5 h-5 shrink-0 accent-amber-500 cursor-pointer">
+                <span>
+                    <span class="block text-sm font-bold text-slate-800">🌿 Aujourd'hui, je me laisse tranquille</span>
+                    <span class="block text-xs text-slate-500">Pas de tracker à remplir : la journée ne compte pas dans la réussite.</span>
+                </span>
+            </label>
+
             <div id="habits-by-category-container" class="space-y-8"></div>
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 pt-8 border-t border-slate-200">
@@ -3478,6 +3486,7 @@
             const totalDays = getDaysInMonth(monthIndex, 2026);
             const container = document.getElementById('habits-by-category-container');
             container.innerHTML = '';
+            updateHabitRestTodayBox();
 
             const mobileDisplay = document.getElementById('mobile-day-display');
             if (mobileDisplay) {
@@ -3726,6 +3735,27 @@
         }
 
         let categoryBlocksSortableInstance = null;
+
+        // Case « je me laisse tranquille » : met le jour même en pause (même mécanisme qu'un clic sur
+        // le numéro du jour). Les cases déjà remplies sont conservées et réapparaissent si on décoche.
+        function getTodayRestKey() {
+            const now = new Date();
+            return `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+        }
+
+        function toggleHabitRestToday() {
+            toggleHabitRestDay(getTodayRestKey());
+        }
+
+        function updateHabitRestTodayBox() {
+            const box = document.getElementById('habit-rest-today');
+            const input = document.getElementById('habit-rest-today-checkbox');
+            if (!box || !input) return;
+            const checked = !!(window.habitRestDays && window.habitRestDays[getTodayRestKey()]);
+            input.checked = checked;
+            box.classList.toggle('bg-amber-50', checked);
+            box.classList.toggle('bg-white', !checked);
+        }
 
         function toggleHabitRestDay(key) {
             if (!window.habitRestDays) window.habitRestDays = {};
