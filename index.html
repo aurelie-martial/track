@@ -4614,6 +4614,26 @@
             return copy;
         }
 
+        // Éléments d'un repas, pour ne pas répéter un même aliment dans la semaine : chaque mot
+        // significatif (sans accents, majuscules ni pluriel). Les mots de liaison ou génériques
+        // ci-dessous ne comptent pas.
+        const mealIgnoredWords = new Set(['de', 'des', 'du', 'la', 'le', 'les', 'un', 'une', 'au', 'aux', 'en', 'et', 'ou', 'avec', 'san', 'sauce', 'a']);
+
+        function getMealElements(texte) {
+            return String(texte || '')
+                .toLowerCase()
+                .replace(/œ/g, 'oe')
+                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .split(/[^a-z]+/)
+                .map(w => w.length > 2 ? w.replace(/[sx]$/, '') : w)
+                .filter(w => w.length > 1 && !mealIgnoredWords.has(w));
+        }
+
+        // Pioche, dans une liste déjà mélangée, le premier repas dont aucun élément n'est déjà utilisé.
+        function pickMealWithoutRepeat(candidates, used) {
+            return candidates.find(m => !getMealElements(m.texte).some(e => used.has(e)));
+        }
+
         function fillMealWeekRandom() {
             const pool = getDistinctMealsFromPlanner(null, null);
             if (pool.length === 0) {
@@ -4625,8 +4645,24 @@
             const weekLabel = label ? label.innerText : 'cette semaine';
             if (!confirm(`Remplir tous les repas de la semaine du ${weekLabel} avec des repas piochés au hasard dans le semainier ? Le contenu actuel de cette semaine sera écrasé.`)) return;
 
+            // Plusieurs tirages : on garde celui qui remplit le plus de créneaux sans répétition.
+            let best = [];
+            for (let essai = 0; essai < 50 && best.length < 14; essai++) {
+                const used = new Set();
+                const picks = [];
+                shuffleArray(pool).forEach(meal => {
+                    if (picks.length >= 14 || !pickMealWithoutRepeat([meal], used)) return;
+                    picks.push(meal);
+                    getMealElements(meal.texte).forEach(e => used.add(e));
+                });
+                if (picks.length > best.length) best = picks;
+            }
+
+            // Si la semaine ne peut pas être complétée, les créneaux restants sont laissés vides, et
+            // répartis au hasard dans la semaine.
+            const slots = shuffleArray(Array.from({ length: 14 }, (_, i) => best[i] || null));
+
             const monday = getMealWeekMonday();
-            let shuffled = shuffleArray(pool);
             let idx = 0;
 
             for (let i = 0; i < 7; i++) {
@@ -4636,16 +4672,19 @@
                 if (!window.mealPlans[dateStr]) window.mealPlans[dateStr] = { lunch: emptyMeal(), dinner: emptyMeal() };
 
                 ['lunch', 'dinner'].forEach(field => {
-                    if (idx >= shuffled.length) { shuffled = shuffleArray(pool); idx = 0; } // réserve épuisée : on repioche
-                    const pick = shuffled[idx++];
+                    const pick = slots[idx++];
                     const existingNote = normalizeMeal(window.mealPlans[dateStr][field]).note;
-                    window.mealPlans[dateStr][field] = { texte: pick.texte, note: existingNote };
+                    window.mealPlans[dateStr][field] = { texte: pick ? pick.texte : '', note: existingNote };
                     window.mealPlans[dateStr][field + 'Unknown'] = false;
                 });
             }
 
             saveData();
             renderMealPlanner();
+
+            if (best.length < 14) {
+                alert(`${14 - best.length} case(s) laissée(s) vide(s) : pas assez de repas différents pour compléter la semaine sans répétition.`);
+            }
         }
 
         // Vide un créneau de repas (protéine/féculent/légumes/note + statut "incertain").
@@ -4822,7 +4861,25 @@
                 return;
             }
 
-            const pick = pool[Math.floor(Math.random() * pool.length)];
+            // Éléments déjà présents dans les autres créneaux de la même semaine : à ne pas répéter.
+            const monday = getMondayOfWeek(new Date(dateStr + 'T12:00:00'));
+            const used = new Set();
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(monday);
+                d.setDate(monday.getDate() + i);
+                const day = formatDateISO(d);
+                const plan = window.mealPlans[day];
+                if (!plan) continue;
+                ['lunch', 'dinner'].forEach(f => {
+                    if ((day === dateStr && f === field) || plan[f + 'Unknown']) return;
+                    getMealElements(normalizeMeal(plan[f]).texte).forEach(e => used.add(e));
+                });
+            }
+            const pick = pickMealWithoutRepeat(shuffleArray(pool), used);
+            if (!pick) {
+                alert("Aucun repas déjà saisi ne peut être ajouté sans répéter un élément de cette semaine.");
+                return;
+            }
 
             if (!window.mealPlans[dateStr]) window.mealPlans[dateStr] = { lunch: emptyMeal(), dinner: emptyMeal() };
             const existingNote = normalizeMeal(window.mealPlans[dateStr][field]).note;
