@@ -796,6 +796,7 @@
                         <button id="btn-paste-meal-week" onclick="pasteMealWeek()" class="hidden px-2.5 sm:px-3 py-1.5 bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-600 rounded-lg shadow-xs text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap" title="Coller la semaine copiée ici (remplace cette semaine)">📥 Coller la semaine</button>
                         <button onclick="fillMealWeekRandom()" class="px-2.5 sm:px-3 py-1.5 bg-white hover:bg-amber-50 border border-amber-200 text-amber-600 rounded-lg shadow-xs text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap" title="Remplir toute la semaine avec des repas piochés au hasard dans le semainier">🎲 Remplir au hasard</button>
                         <button onclick="clearMealWeek()" class="px-2.5 sm:px-3 py-1.5 bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 rounded-lg shadow-xs text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap" title="Effacer tous les repas de la semaine affichée">🗑️ Effacer la semaine</button>
+                        <button onclick="openMealListModal()" class="px-2.5 sm:px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 rounded-lg shadow-xs text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap" title="Voir, corriger ou supprimer les repas déjà saisis">📋 Tous mes repas</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                         <button onclick="navigateMealWeek(-1)" class="px-2 sm:px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg shadow-xs font-bold text-sm transition-colors">←</button>
@@ -1188,6 +1189,21 @@
                 <button onclick="cancelImageCrop()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-500 hover:bg-slate-200 transition-colors">Annuler</button>
                 <button id="confirm-crop-btn" onclick="confirmImageCrop()" class="px-5 py-2 rounded-xl text-sm font-semibold bg-amber-500 hover:bg-amber-600 text-white transition-colors shadow-xs">Valider le recadrage</button>
             </div>
+        </div>
+    </div>
+
+    <!-- MODAL : TOUS LES REPAS DU SEMAINIER -->
+    <div id="meal-list-modal" onclick="if(event.target === this) closeMealListModal()" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-100 max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden">
+            <div class="p-4 border-b border-slate-100 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-slate-800 text-lg">Tous mes repas</h3>
+                    <button onclick="closeMealListModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">✕</button>
+                </div>
+                <p class="text-xs text-slate-500">Une correction ou une suppression s'applique à toutes les semaines où le repas figure.</p>
+                <input type="text" id="meal-list-search" oninput="renderMealList()" placeholder="Rechercher..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-amber-400">
+            </div>
+            <div id="meal-list" class="p-4 overflow-y-auto space-y-2 flex-1"></div>
         </div>
     </div>
 
@@ -4780,6 +4796,82 @@
             }
             saveData();
             renderMealPlanner();
+        }
+
+        // --- LISTE DE TOUS LES REPAS SAISIS : consulter, corriger, supprimer ---
+        let mealListEntries = [];
+
+        // Regroupe les créneaux au texte identique (majuscules ignorées).
+        function collectAllMeals() {
+            const map = new Map();
+            Object.keys(window.mealPlans).forEach(dateStr => {
+                ['lunch', 'dinner'].forEach(field => {
+                    if (window.mealPlans[dateStr][field + 'Unknown']) return;
+                    const texte = normalizeMeal(window.mealPlans[dateStr][field]).texte.trim();
+                    if (!texte) return;
+                    const id = texte.toLowerCase();
+                    if (!map.has(id)) map.set(id, { texte, slots: [] });
+                    map.get(id).slots.push({ dateStr, field });
+                });
+            });
+            return [...map.values()].sort((a, b) => a.texte.localeCompare(b.texte, 'fr'));
+        }
+
+        function openMealListModal() {
+            document.getElementById('meal-list-search').value = '';
+            document.getElementById('meal-list-modal').classList.remove('hidden');
+            renderMealList();
+        }
+
+        function closeMealListModal() {
+            document.getElementById('meal-list-modal').classList.add('hidden');
+        }
+
+        function renderMealList() {
+            const simplify = v => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const query = simplify(document.getElementById('meal-list-search').value.trim());
+            mealListEntries = collectAllMeals().filter(m => simplify(m.texte).includes(query));
+            document.getElementById('meal-list').innerHTML = mealListEntries.length ? mealListEntries.map((m, i) => `
+                <div class="flex items-start gap-2 border border-slate-100 rounded-xl p-2">
+                    <div class="flex-1 min-w-0">
+                        <textarea rows="${Math.min(3, m.texte.split('\n').length)}" onchange="renameMeal(${i}, this.value)" class="w-full px-2 py-1 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-amber-400 resize-none">${escapeMealText(m.texte)}</textarea>
+                        <div class="text-[10px] text-slate-400">${m.slots.length} fois${isMealNoSon(m.texte) ? ' · Sans Nahil' : ''}</div>
+                    </div>
+                    <button type="button" onclick="deleteMealEverywhere(${i})" class="text-slate-400 hover:text-rose-500 p-1.5 text-sm" title="Supprimer ce repas">🗑️</button>
+                </div>
+            `).join('') : '<p class="text-sm text-slate-400 text-center py-6">Aucun repas.</p>';
+        }
+
+        // Écrit un nouveau texte ('' = suppression) dans tous les créneaux d'un repas de la liste,
+        // et reporte son marquage « Sans Nahil ».
+        function applyMealText(entry, texte) {
+            const oldKey = getMealKey(entry.texte);
+            const marked = !!window.mealNoSon[oldKey];
+            entry.slots.forEach(({ dateStr, field }) => {
+                const meal = normalizeMeal(window.mealPlans[dateStr][field]);
+                window.mealPlans[dateStr][field] = { texte: texte, note: meal.note };
+            });
+            if (marked) {
+                if (!collectAllMeals().some(m => getMealKey(m.texte) === oldKey)) delete window.mealNoSon[oldKey];
+                if (getMealKey(texte)) window.mealNoSon[getMealKey(texte)] = true;
+            }
+            saveData();
+            renderMealPlanner();
+            renderMealList();
+        }
+
+        function renameMeal(index, value) {
+            const entry = mealListEntries[index];
+            if (!entry) return;
+            if (!value.trim()) { renderMealList(); return; } // vider le texte ne supprime pas : voir 🗑️
+            applyMealText(entry, value.trim());
+        }
+
+        function deleteMealEverywhere(index) {
+            const entry = mealListEntries[index];
+            if (!entry) return;
+            if (!confirm(`Supprimer « ${entry.texte} » des ${entry.slots.length} case(s) du semainier où il figure, semaines passées comprises ?`)) return;
+            applyMealText(entry, '');
         }
 
         // Vide un créneau de repas (protéine/féculent/légumes/note + statut "incertain").
