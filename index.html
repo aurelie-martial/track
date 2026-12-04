@@ -246,6 +246,12 @@
                         </button>
                         <!-- Menu déroulant -->
                         <div id="mobile-user-menu" class="hidden absolute right-0 mt-2 w-44 bg-white rounded-xl shadow-lg border border-slate-100 py-2 z-50">
+                            <button type="button" onclick="openNotifModal()" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 11-6 0m6 0H9" />
+                                </svg>
+                                Notifications
+                            </button>
                             <button id="btn-logout-mobile" class="w-full text-left px-4 py-2 text-sm text-rose-600 hover:bg-slate-50 font-medium flex items-center gap-2">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 01-3-3h4a3 3 0 013 3v1" />
@@ -290,6 +296,7 @@
                     </button>
                     <div id="user-info" class="hidden flex items-center gap-3">
                         <img id="user-avatar" class="w-8 h-8 rounded-full border border-indigo-200" src="" alt="Avatar">
+                        <button type="button" onclick="openNotifModal()" class="text-xs text-slate-500 hover:text-indigo-600 underline font-medium">Notifications</button>
                         <button id="btn-logout" class="text-xs text-slate-500 hover:text-rose-500 underline font-medium">Déconnexion</button>
                     </div>
                 </div>
@@ -825,14 +832,6 @@
                 </div>
             </div>
 
-            <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 flex flex-wrap items-center gap-3">
-                <span class="text-sm font-bold text-slate-800">🔔 Au menu aujourd'hui</span>
-                <label class="text-xs text-slate-500">à <select id="menu-notif-hour" onchange="setMenuNotifHour(this.value)" class="px-2 py-1 rounded-lg border border-slate-200 bg-white"></select></label>
-                <button type="button" onclick="enableMenuNotif()" class="px-3 py-1.5 bg-white hover:bg-amber-50 border border-amber-200 text-amber-600 rounded-lg text-xs font-semibold">Activer sur cet appareil</button>
-                <button type="button" id="menu-notif-off" onclick="disableMenuNotif()" class="hidden text-xs font-semibold text-slate-400 hover:text-rose-500 underline">Désactiver</button>
-                <span id="menu-notif-status" class="text-xs text-slate-400"></span>
-            </div>
-
             <div class="flex justify-start gap-2">
                 <button onclick="openRecipeModal()" class="bg-amber-500 hover:bg-amber-600 text-white font-medium px-4 py-2 rounded-xl text-sm transition-colors flex items-center gap-1.5 shadow-xs">
                     ➕ Nouvelle Recette
@@ -1204,6 +1203,23 @@
             <div class="p-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
                 <button onclick="cancelImageCrop()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-500 hover:bg-slate-200 transition-colors">Annuler</button>
                 <button id="confirm-crop-btn" onclick="confirmImageCrop()" class="px-5 py-2 rounded-xl text-sm font-semibold bg-amber-500 hover:bg-amber-600 text-white transition-colors shadow-xs">Valider le recadrage</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL : NOTIFICATIONS (menu du compte) -->
+    <div id="notif-modal" onclick="if(event.target === this) closeNotifModal()" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-slate-800 text-lg">Notifications</h3>
+                <button type="button" onclick="closeNotifModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none" aria-label="Fermer">×</button>
+            </div>
+            <p class="text-sm text-slate-600">Recevoir chaque jour le menu « Au menu aujourd'hui ».</p>
+            <div class="flex flex-wrap items-center gap-3">
+                <label class="text-xs text-slate-500">à <select id="menu-notif-hour" onchange="setMenuNotifHour(this.value)" class="px-2 py-1 rounded-lg border border-slate-200 bg-white"></select></label>
+                <button type="button" onclick="enableMenuNotif()" class="px-3 py-1.5 bg-white hover:bg-amber-50 border border-amber-200 text-amber-600 rounded-lg text-xs font-semibold">Activer sur cet appareil</button>
+                <button type="button" id="menu-notif-off" onclick="disableMenuNotif()" class="hidden text-xs font-semibold text-slate-400 hover:text-rose-500 underline">Désactiver</button>
+                <span id="menu-notif-status" class="text-xs text-slate-400"></span>
             </div>
         </div>
     </div>
@@ -5046,6 +5062,16 @@
             select.value = window.menuNotif.hour;
             document.getElementById('menu-notif-off').classList.toggle('hidden', !window.menuNotif.enabled);
             document.getElementById('menu-notif-status').innerText = window.menuNotif.enabled ? 'Activée' : 'Désactivée';
+        }
+
+        function openNotifModal() {
+            document.getElementById('mobile-user-menu').classList.add('hidden');
+            updateMenuNotifBox();
+            document.getElementById('notif-modal').classList.remove('hidden');
+        }
+
+        function closeNotifModal() {
+            document.getElementById('notif-modal').classList.add('hidden');
         }
 
         function setMenuNotifHour(value) {
