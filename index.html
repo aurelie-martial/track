@@ -5028,6 +5028,48 @@
             return String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         }
 
+        // Autocomplétion : propose les repas déjà saisis dont les mots commencent comme ceux tapés.
+        let mealAutocompleteMatches = [];
+
+        function findMealMatches(typed, dateStr) {
+            const simplify = v => v.toLowerCase().replace(/œ/g, 'oe').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const words = v => simplify(v).split(/[^a-z0-9]+/).filter(Boolean);
+            const query = words(typed);
+            if (query.join('').length < 2) return [];
+            const withSon = isSonDateStr(dateStr);
+            return collectAllMeals()
+                .filter(m => simplify(m.texte) !== simplify(typed.trim()))
+                .filter(m => !(withSon && isMealNoSon(m.texte)))
+                .filter(m => query.every(q => words(m.texte).some(w => w.startsWith(q))))
+                .map(m => ({ ...m, allowed: isMealAllowedOn(m, dateStr) }))
+                .sort((a, b) => (b.allowed - a.allowed) || (b.slots.length - a.slots.length))
+                .slice(0, 4);
+        }
+
+        function showMealAutocomplete(input, dateStr) {
+            const box = input.parentElement.querySelector('.meal-autocomplete');
+            mealAutocompleteMatches = findMealMatches(input.value, dateStr);
+            box.innerHTML = mealAutocompleteMatches.map((m, i) => `
+                <button type="button" onmousedown="event.preventDefault()" onclick="pickMealAutocomplete(this, ${i})" class="block w-full text-left px-1.5 py-1 rounded border border-amber-200 bg-amber-50 hover:bg-amber-100 text-[10px] text-slate-700 truncate">${escapeMealText(m.texte.split('\n').join(', '))}</button>
+            `).join('');
+            box.classList.toggle('hidden', !mealAutocompleteMatches.length);
+        }
+
+        // Délai : sur téléphone, le champ peut perdre le focus juste avant le clic sur la proposition.
+        function hideMealAutocomplete(input) {
+            const box = input.parentElement.querySelector('.meal-autocomplete');
+            setTimeout(() => { if (document.activeElement !== input) box.classList.add('hidden'); }, 300);
+        }
+
+        function pickMealAutocomplete(button, index) {
+            const meal = mealAutocompleteMatches[index];
+            const slot = button.closest('.meal-slot-container');
+            if (!meal || !slot) return;
+            slot.querySelector('textarea').value = meal.texte;
+            updateMealPlan(slot.dataset.date, slot.dataset.field, 'texte', meal.texte);
+            renderMealPlanner();
+        }
+
         // Bloc "Idées pour cette semaine" : texte libre, un par semaine (clé = date du lundi).
         function updateMealWeekIdea(value) {
             window.mealWeekIdeas[formatDateISO(getMealWeekMonday())] = value;
@@ -5114,7 +5156,7 @@
                 const noteBorderClass = meal.note ? 'border-slate-500' : 'border-slate-200';
                 const bodyHtml = isUnknown
                     ? `<textarea placeholder="..." onchange="updateMealPlan('${dateStr}', '${field}', 'note', this.value)" class="meal-field-block compact-textarea w-full px-2 py-1 rounded-lg border ${noteBorderClass} text-[11px] focus:outline-none focus:border-amber-400 bg-slate-200 text-slate-500 resize-none overflow-y-auto">${meal.note || ''}</textarea>`
-                    : `<textarea placeholder="Repas..." onchange="updateMealPlan('${dateStr}', '${field}', 'texte', this.value)" class="meal-field-block compact-textarea w-full px-2 py-1 rounded-lg border ${meal.texte ? 'border-slate-500' : 'border-slate-200'} text-[11px] focus:outline-none focus:border-amber-400 bg-white resize-none overflow-y-auto">${escapeMealText(meal.texte)}</textarea>`;
+                    : `<textarea placeholder="Repas..." oninput="showMealAutocomplete(this, '${dateStr}')" onblur="hideMealAutocomplete(this)" onchange="updateMealPlan('${dateStr}', '${field}', 'texte', this.value)" class="meal-field-block compact-textarea w-full px-2 py-1 rounded-lg border ${meal.texte ? 'border-slate-500' : 'border-slate-200'} text-[11px] focus:outline-none focus:border-amber-400 bg-white resize-none overflow-y-auto">${escapeMealText(meal.texte)}</textarea>`;
                 // Le petit ⠿ (déplacer vers un autre jour) est toujours réservé dans la mise en page
                 // (juste rendu invisible s'il n'y a rien à déplacer), pour que la ligne d'en-tête ne
                 // se décale jamais selon que le créneau soit rempli ou non.
@@ -5147,6 +5189,7 @@
                                 </span>
                             </div>
                             ${bodyHtml}
+                            <div class="meal-autocomplete hidden mt-0.5 space-y-0.5"></div>
                             <button type="button" onclick="swapMealSlot('${dateStr}', '${field}')" class="w-full mt-0.5 rounded text-[9px] font-semibold transition-colors ${isSwapSource ? 'bg-amber-500 text-white' : window.mealSwapSource ? 'bg-amber-100 text-amber-700' : 'text-slate-400 hover:text-amber-500'}">${isSwapSource ? '✕ Annuler' : window.mealSwapSource ? '⇄ Échanger ici' : '⇄ Intervertir'}</button>
                         </div>
                     </div>
