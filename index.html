@@ -791,10 +791,11 @@
             <!-- Semainier / Planning de repas de la semaine -->
             <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
                 <div class="p-4 sm:p-6 bg-slate-50/50 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex items-center gap-1.5 sm:gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                         <button onclick="copyMealWeek()" class="px-2.5 sm:px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 rounded-lg shadow-xs text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap" title="Copier les repas de la semaine affichée">📋 Copier la semaine</button>
                         <button id="btn-paste-meal-week" onclick="pasteMealWeek()" class="hidden px-2.5 sm:px-3 py-1.5 bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-600 rounded-lg shadow-xs text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap" title="Coller la semaine copiée ici (remplace cette semaine)">📥 Coller la semaine</button>
                         <button onclick="fillMealWeekRandom()" class="px-2.5 sm:px-3 py-1.5 bg-white hover:bg-amber-50 border border-amber-200 text-amber-600 rounded-lg shadow-xs text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap" title="Remplir toute la semaine avec des repas piochés au hasard dans le semainier">🎲 Remplir au hasard</button>
+                        <button onclick="clearMealWeek()" class="px-2.5 sm:px-3 py-1.5 bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 rounded-lg shadow-xs text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap" title="Effacer tous les repas de la semaine affichée">🗑️ Effacer la semaine</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                         <button onclick="navigateMealWeek(-1)" class="px-2 sm:px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg shadow-xs font-bold text-sm transition-colors">←</button>
@@ -4762,6 +4763,23 @@
             if (best.size < slots.length) {
                 alert(`${slots.length - best.size} case(s) laissée(s) vide(s) : pas assez de repas différents pour compléter la semaine.`);
             }
+        }
+
+        // Efface les 14 repas (texte, note, statut "incertain") de la semaine affichée, après
+        // confirmation. Les idées de la semaine et les marquages « Sans Nahil » sont conservés.
+        function clearMealWeek() {
+            const label = document.getElementById('meal-week-label');
+            const weekLabel = label ? label.innerText : 'cette semaine';
+            if (!confirm(`Effacer tous les repas de la semaine du ${weekLabel} ?`)) return;
+
+            const monday = getMealWeekMonday();
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(monday);
+                d.setDate(monday.getDate() + i);
+                delete window.mealPlans[formatDateISO(d)];
+            }
+            saveData();
+            renderMealPlanner();
         }
 
         // Vide un créneau de repas (protéine/féculent/légumes/note + statut "incertain").
