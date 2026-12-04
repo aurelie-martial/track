@@ -342,7 +342,7 @@
             </div>
 
             <div class="flex items-center flex-nowrap gap-2 bg-white p-2 rounded-2xl border border-slate-100 shadow-xs w-fit">
-                <div class="flex items-center bg-slate-100 p-1 rounded-xl gap-1 border border-slate-200 shrink-0">
+                <div id="habit-month-nav" class="hidden md:flex items-center bg-slate-100 p-1 rounded-xl gap-1 border border-slate-200 shrink-0">
                     <button onclick="navigateMonth(-1)" class="px-2 py-1 bg-white hover:bg-slate-50 text-slate-700 rounded-lg shadow-xs font-semibold text-[11px]">
                         ←
                     </button>
@@ -366,28 +366,22 @@
                 </div>
 
                 <div id="mobile-day-nav" class="flex md:hidden items-center bg-slate-100 p-1 rounded-xl gap-1 border border-slate-200 shrink-0">
-                    <button onclick="navigateMobileDay(-1)" class="px-2 py-1 bg-white hover:bg-slate-50 text-slate-700 rounded-lg shadow-xs font-semibold text-[11px]">
+                    <button onclick="navigateMobileDay(-1)" aria-label="Jours précédents" class="px-2 py-1 bg-white hover:bg-slate-50 text-slate-700 rounded-lg shadow-xs font-semibold text-[11px]">
                         ←
                     </button>
-                    <span id="mobile-day-display" class="text-[11px] font-semibold text-indigo-600 px-1 min-w-[60px] text-center">
-                        Jour --
+                    <span id="mobile-day-display" class="text-[11px] font-semibold text-indigo-600 px-1 min-w-[96px] text-center whitespace-nowrap">
+                        --
                     </span>
-                    <button onclick="navigateMobileDay(1)" class="px-2 py-1 bg-white hover:bg-slate-50 text-slate-700 rounded-lg shadow-xs font-semibold text-[11px]">
+                    <button onclick="navigateMobileDay(1)" aria-label="Jours suivants" class="px-2 py-1 bg-white hover:bg-slate-50 text-slate-700 rounded-lg shadow-xs font-semibold text-[11px]">
                         →
                     </button>
                 </div>
+
+                <button type="button" id="habit-rest-today" onclick="toggleHabitRestToday()" aria-pressed="false" class="px-3 py-2 rounded-xl border border-amber-200 text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors bg-white text-amber-600" title="Aujourd'hui, je me laisse tranquille : la journée ne compte pas dans la réussite">Tranquille</button>
             </div>
 
             <!-- SOUS-ONGLET: HABITUDES -->
             <div id="subtab-habits" class="subtab-content active space-y-8">
-
-            <label id="habit-rest-today" class="flex items-center gap-3 rounded-2xl border border-amber-200 bg-white p-4 cursor-pointer">
-                <input type="checkbox" id="habit-rest-today-checkbox" onchange="toggleHabitRestToday()" class="w-5 h-5 shrink-0 accent-amber-500 cursor-pointer">
-                <span>
-                    <span class="block text-sm font-bold text-slate-800">🌿 Aujourd'hui, je me laisse tranquille</span>
-                    <span class="block text-xs text-slate-500">Pas de tracker à remplir : la journée ne compte pas dans la réussite.</span>
-                </span>
-            </label>
 
             <div id="habits-by-category-container" class="space-y-8"></div>
 
@@ -2706,6 +2700,10 @@
             // le masque sur cet onglet pour ne pas laisser un contrôle sans effet à côté du mois.
             const mobileDayNav = document.getElementById('mobile-day-nav');
             if (mobileDayNav) mobileDayNav.style.display = (subtabId === 'mood') ? 'none' : '';
+            document.getElementById('habit-rest-today').style.display = (subtabId === 'mood') ? 'none' : '';
+            // Sur téléphone, le choix du mois ne sert plus qu'à l'Humeur.
+            document.getElementById('habit-month-nav').classList.toggle('hidden', subtabId !== 'mood');
+            document.getElementById('habit-month-nav').classList.toggle('flex', subtabId === 'mood');
         }
 
         function triggerConfetti() {
@@ -3538,12 +3536,26 @@
             changeMonth();
         }
 
+        // Sur téléphone, les jours vont par paires fixes (1-2, 3-4…), d'un mois à l'autre.
+        function getMobilePairStart() {
+            return selectedMobileDay - ((selectedMobileDay - 1) % 2);
+        }
+
         function navigateMobileDay(delta) {
-            const monthIndex = parseInt(document.getElementById('habit-month-select').value);
-            const totalDays = getDaysInMonth(monthIndex, 2026);
-            selectedMobileDay += delta;
-            if (selectedMobileDay < 1) selectedMobileDay = 1;
-            if (selectedMobileDay > totalDays) selectedMobileDay = totalDays;
+            const select = document.getElementById('habit-month-select');
+            let month = parseInt(select.value);
+            let day = getMobilePairStart() + delta * 2;
+            if (day > getDaysInMonth(month, 2026)) {
+                if (month === 11) return;
+                month++;
+                day = 1;
+            } else if (day < 1) {
+                if (month === 0) return;
+                month--;
+                day = getDaysInMonth(month, 2026);
+            }
+            select.value = month.toString();
+            selectedMobileDay = day;
             renderHabits();
         }
 
@@ -3554,10 +3566,11 @@
             container.innerHTML = '';
             updateHabitRestTodayBox();
 
+            const pairStart = getMobilePairStart();
             const mobileDisplay = document.getElementById('mobile-day-display');
             if (mobileDisplay) {
-                const prevDay = selectedMobileDay - 1;
-                mobileDisplay.innerText = prevDay >= 1 ? `Jours ${prevDay}-${selectedMobileDay}` : `Jour ${selectedMobileDay}`;
+                const monthName = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][monthIndex];
+                mobileDisplay.innerText = `${pairStart < totalDays ? `${pairStart}-${pairStart + 1}` : pairStart} ${monthName}`;
             }
 
             const realToday = new Date();
@@ -3599,7 +3612,7 @@
                                     const isToday = (realYear === 2026 && monthIndex === realMonth && d === realDay);
                                     const highlightClass = isToday ? 'bg-indigo-600 text-white rounded-full p-0.5 inline-block w-5 h-5 text-center leading-4 shadow-sm' : '';
                                     const weekendClass = isWeekend ? 'bg-slate-100' : '';
-                                    const isMobileVisible = (d === selectedMobileDay || d === selectedMobileDay - 1) ? 'mobile-visible' : '';
+                                    const isMobileVisible = (d === getMobilePairStart() || d === getMobilePairStart() + 1) ? 'mobile-visible' : '';
 
                                     const isRestHeader = !!(window.habitRestDays && window.habitRestDays[`2026-${monthIndex}-${d}`]);
                                     const restHeaderClass = isRestHeader ? 'bg-amber-100 text-amber-700' : weekendClass;
@@ -3644,7 +3657,7 @@
 
                         const isWeekend = checkDate.getDay() === 0 || checkDate.getDay() === 6;
                         const weekendClass = isWeekend ? 'bg-slate-100/70' : '';
-                        const isMobileVisible = (d === selectedMobileDay || d === selectedMobileDay - 1) ? 'mobile-visible' : '';
+                        const isMobileVisible = (d === getMobilePairStart() || d === getMobilePairStart() + 1) ? 'mobile-visible' : '';
 
                         if (isDisabledDay) {
                             const disabledTitle = isRestDay
@@ -3730,7 +3743,7 @@
                     const checkDate = new Date(2026, monthIndex, d);
                     const isWeekend = checkDate.getDay() === 0 || checkDate.getDay() === 6;
                     const weekendClass = isWeekend ? 'bg-slate-200/50' : '';
-                    const isMobileVisible = (d === selectedMobileDay || d === selectedMobileDay - 1) ? 'mobile-visible' : '';
+                    const isMobileVisible = (d === getMobilePairStart() || d === getMobilePairStart() + 1) ? 'mobile-visible' : '';
                     catHtml += `<td class="day-cell py-2 font-bold text-slate-600 ${weekendClass} mobile-day-col ${isMobileVisible}">${catColumnTotal}</td>`;
                 }
                 const catEscaped = cat.replace(/'/g, "\\'");
@@ -3814,13 +3827,13 @@
         }
 
         function updateHabitRestTodayBox() {
-            const box = document.getElementById('habit-rest-today');
-            const input = document.getElementById('habit-rest-today-checkbox');
-            if (!box || !input) return;
+            const button = document.getElementById('habit-rest-today');
+            if (!button) return;
             const checked = !!(window.habitRestDays && window.habitRestDays[getTodayRestKey()]);
-            input.checked = checked;
-            box.classList.toggle('bg-amber-50', checked);
-            box.classList.toggle('bg-white', !checked);
+            button.setAttribute('aria-pressed', checked);
+            button.innerText = checked ? '✓ Tranquille' : 'Tranquille';
+            ['bg-amber-500', 'text-white'].forEach(c => button.classList.toggle(c, checked));
+            ['bg-white', 'text-amber-600'].forEach(c => button.classList.toggle(c, !checked));
         }
 
         function toggleHabitRestDay(key) {
