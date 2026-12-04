@@ -4101,7 +4101,6 @@
                     <button onclick="openMoodCommentModal('${key}')" class="relative rounded-lg border ${colorClasses} ${todayRing} flex flex-col items-center gap-0.5 hover:scale-[1.02] transition-transform duration-100 p-1 sm:p-1.5 h-20 sm:h-32 overflow-hidden" title="Clique pour renseigner l'humeur du ${d}">
                         <span class="text-[9px] sm:text-[10px] font-bold text-slate-500">${d}</span>
                         <span class="text-xs sm:text-2xl leading-none">${emoji || ''}</span>
-                        <span class="flex gap-0.5">${MOOD_AREAS.filter(a => getAreaLevel(key, a.key)).map(a => `<span class="w-2 h-2 rounded-full border ${getMoodColorClasses(getAreaLevel(key, a.key))}" style="border-color: ${a.color}" title="${a.label} ${getMoodEmoji(getAreaLevel(key, a.key))}"></span>`).join('')}</span>
                         <span class="block text-[8px] sm:text-sm leading-tight text-indigo-700 font-medium line-clamp-3 w-full text-center px-0.5">${escapedComment}</span>
                     </button>
                 `;
