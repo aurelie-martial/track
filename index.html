@@ -4688,8 +4688,20 @@
             renderMealPlanner();
         }
 
+        // Deux répertoires de repas : les jours avec Nahil (période « Mon fils » de l'agenda) et les
+        // jours sans. Un tirage ne propose qu'un repas déjà saisi au moins une fois sur un jour du même
+        // type ; un repas marqué « Sans Nahil » reste toujours écarté des jours avec lui.
+        function isSonDateStr(dateStr) {
+            return isSonDay(new Date(dateStr + 'T12:00:00'));
+        }
+
         function isMealAllowedOn(meal, dateStr) {
-            return !(isMealNoSon(meal.texte) && isSonDay(new Date(dateStr + 'T12:00:00')));
+            const withSon = isSonDateStr(dateStr);
+            if (withSon && isMealNoSon(meal.texte)) return false;
+            const key = getMealKey(meal.texte);
+            return Object.keys(window.mealPlans).some(day => isSonDateStr(day) === withSon &&
+                ['lunch', 'dinner'].some(f => !window.mealPlans[day][f + 'Unknown'] &&
+                    getMealKey(normalizeMeal(window.mealPlans[day][f]).texte) === key));
         }
 
         function fillMealWeekRandom() {
@@ -4711,13 +4723,19 @@
                 ['lunch', 'dinner'].forEach(field => slots.push({ dateStr: formatDateISO(d), field }));
             }
 
+            const allowedByType = new Map();
+            slots.forEach(slot => {
+                const withSon = isSonDateStr(slot.dateStr);
+                if (!allowedByType.has(withSon)) allowedByType.set(withSon, pool.filter(m => isMealAllowedOn(m, slot.dateStr)));
+            });
+
             // Plusieurs tirages : on garde celui qui remplit le plus de créneaux sans répétition.
             let best = new Map();
             for (let essai = 0; essai < 50 && best.size < slots.length; essai++) {
                 const used = new Set();
                 const picks = new Map();
                 shuffleArray(slots).forEach(slot => {
-                    const allowed = shuffleArray(pool).filter(m => isMealAllowedOn(m, slot.dateStr));
+                    const allowed = shuffleArray(allowedByType.get(isSonDateStr(slot.dateStr)));
                     const meal = pickMealWithoutRepeat(allowed, used);
                     if (!meal) return;
                     picks.set(slot, meal);
