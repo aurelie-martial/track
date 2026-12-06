@@ -5192,6 +5192,16 @@
             return restantAvant - spent;
         }
 
+        // Un clic sur une carte du tableau de bord ouvre l'onglet correspondant.
+        function openFromDashboard(target) {
+            if (target === 'meals') { switchTab('sport-nutrition'); switchSportNutritionSubTab('recipes'); }
+            else if (target === 'sport') { switchTab('sport-nutrition'); switchSportNutritionSubTab('sport'); }
+            else if (target === 'budget') { switchTab('budget'); }
+            else if (target === 'habits') { switchTab('habit-tracker'); switchHabitTrackerSubTab('habits'); }
+            else if (target === 'todo') { switchTab('todo'); }
+            window.scrollTo({ top: 0 });
+        }
+
         function renderDashboard() {
             const body = document.getElementById('dashboard-body');
             if (!body) return;
@@ -5203,8 +5213,8 @@
             document.getElementById('dashboard-date').innerText =
                 now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
-            const card = (title, color, content, wide) => `
-                <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-4 ${wide ? 'sm:col-span-2' : ''}">
+            const card = (title, color, content, target) => `
+                <div role="button" tabindex="0" onclick="openFromDashboard('${target}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openFromDashboard('${target}');}" class="bg-white rounded-2xl border border-slate-100 shadow-xs p-4 cursor-pointer hover:border-indigo-200 hover:shadow-sm active:scale-[0.99] transition-all">
                     <div class="text-[11px] font-bold uppercase tracking-wide ${color} mb-2">${title}</div>
                     ${content}
                 </div>`;
@@ -5219,7 +5229,7 @@
                     (text ? `<span class="text-slate-700 whitespace-pre-line">${esc(text)}</span>` : `<span class="text-slate-300">Non prévu</span>`) + `</div>`;
             };
             const mealsHtml = card('🍳 Au menu aujourd\'hui', 'text-amber-600',
-                `<div class="space-y-1.5">${mealLine('Midi', 'lunch')}${mealLine('Soir', 'dinner')}</div>`);
+                `<div class="space-y-1.5">${mealLine('Midi', 'lunch')}${mealLine('Soir', 'dinner')}</div>`, 'meals');
 
             // Sport du jour
             const sportNote = (window.sportWeekPlans[todayISO] || '').trim();
@@ -5228,7 +5238,7 @@
             const sportHtml = card('💪 Sport', 'text-emerald-600', (sportNote || sportPhoto)
                 ? (sportPhoto ? `<img src="${sportPhoto}" alt="Séance du jour" class="w-full rounded-lg object-cover aspect-video mb-2">` : '') + `<div class="text-sm text-slate-700 whitespace-pre-line">${esc(sportNote)}</div>
                    <div class="mt-2 text-xs font-semibold ${sportDone ? 'text-emerald-600' : 'text-slate-400'}">${sportDone ? '✓ Séance faite' : 'Séance à faire'}</div>`
-                : `<div class="text-sm text-slate-600">😴 Jour de repos</div>`);
+                : `<div class="text-sm text-slate-600">😴 Jour de repos</div>`, 'sport');
 
             // Poids : dernière mesure + écart avec la précédente
             const measures = [...window.sportMeasurements].filter(m => m.weight !== undefined && m.weight !== null && m.weight !== '')
@@ -5246,7 +5256,7 @@
                 weightContent = `<div class="text-2xl font-extrabold text-slate-800">${String(w).replace('.', ',')} <span class="text-sm font-semibold text-slate-400">kg</span>${delta}</div>
                     <div class="text-[11px] text-slate-400 mt-0.5">Mesure du ${formatDateFRShort(last.date)}</div>`;
             }
-            const weightHtml = card('⚖️ Poids', 'text-indigo-600', weightContent);
+            const weightHtml = card('⚖️ Poids', 'text-indigo-600', weightContent, 'sport');
 
             // Budget : restant pour finir la période en cours + jours avant la paie
             let budgetContent;
@@ -5261,7 +5271,7 @@
             } catch (e) {
                 budgetContent = `<div class="text-sm text-slate-300">Indisponible</div>`;
             }
-            const budgetHtml = card('💰 Restant du mois', 'text-sky-600', budgetContent);
+            const budgetHtml = card('💰 Restant du mois', 'text-sky-600', budgetContent, 'budget');
 
             // Habitudes cochées aujourd'hui (mêmes règles que le tableau des habitudes)
             const isRestDay = !!(window.habitRestDays && window.habitRestDays[habitKey]);
@@ -5283,7 +5293,7 @@
                         ? `<div class="text-xs text-slate-500 mt-1.5">À faire : ${todoHabits.map(h => esc(h.title)).join(' · ')}</div>`
                         : `<div class="text-xs font-semibold text-emerald-600 mt-1.5">🎉 Tout est coché !</div>`);
             }
-            const habitsHtml = card('🌱 Habitudes du jour', 'text-emerald-600', habitsContent);
+            const habitsHtml = card('🌱 Habitudes du jour', 'text-emerald-600', habitsContent, 'habits');
 
             // To-do : tâches faites / à faire, tous blocs confondus
             const allTasks = Object.values(window.todoData || {}).flat();
@@ -5292,7 +5302,7 @@
             const todoHtml = card('🎯 To-do', 'text-violet-600', allTasks.length
                 ? `<div class="text-2xl font-extrabold text-slate-800">${doneTasks}<span class="text-sm font-semibold text-slate-400"> faite${doneTasks > 1 ? 's' : ''}</span></div>
                    <div class="text-xs ${todoTasks ? 'text-slate-500' : 'font-semibold text-emerald-600'} mt-1.5">${todoTasks ? `${todoTasks} tâche${todoTasks > 1 ? 's' : ''} à faire` : '🎉 Plus rien à faire !'}</div>`
-                : `<div class="text-sm text-slate-300">Aucune tâche</div>`);
+                : `<div class="text-sm text-slate-300">Aucune tâche</div>`, 'todo');
 
             body.innerHTML = mealsHtml + sportHtml + weightHtml + budgetHtml + habitsHtml + todoHtml;
         }
