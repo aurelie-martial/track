@@ -5646,21 +5646,17 @@
 
                 html += `
                     <div class="rounded-xl border ${borderClass} ${bgClass} p-2.5 flex flex-col gap-1.5 transition-colors ${isPast ? 'day-past-hatch' : ''}">
-                        <div class="text-center">
+                        <button type="button" onclick="toggleSportWeekDone('${dateStr}', ${!done})" class="text-center w-full rounded-lg cursor-pointer select-none hover:bg-white/60 transition-colors" title="${done ? 'Séance faite — clique pour annuler' : 'Clique pour marquer la séance comme faite'}">
                             <div class="text-[10px] font-bold uppercase tracking-wide ${isToday ? 'text-emerald-600' : 'text-slate-400'}">${sportWeekDayHeaders[i]}</div>
-                            <div class="text-xs font-bold ${isToday ? 'text-emerald-700' : 'text-slate-600'}">${dateObj.getDate()}</div>
-                        </div>
+                            <div class="text-xs font-bold ${done || isToday ? 'text-emerald-700' : 'text-slate-600'}">${dateObj.getDate()}${done ? ' ✓' : ''}</div>
+                        </button>
                         <textarea rows="1" placeholder="..." ${done ? 'disabled' : ''} onchange="updateSportWeekNote('${dateStr}', this.value)" class="compact-textarea w-full px-2 py-1 rounded-lg border border-slate-200 text-[11px] focus:outline-none focus:border-emerald-400 resize-none ${done ? 'bg-emerald-50 text-slate-500 cursor-not-allowed' : 'bg-white'}">${note}</textarea>
                         ${photo
-                            ? `<div class="relative">
-                                   <img src="${photo}" alt="Séance du ${dateStr}" class="w-full rounded-lg object-cover aspect-video">
+                            ? `<div class="relative aspect-video w-full">
+                                   <img src="${photo}" alt="Séance du ${dateStr}" class="w-full h-full rounded-lg object-cover">
                                    <button type="button" onclick="removeSportDayPhoto('${dateStr}')" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/50 text-white text-xs leading-none" aria-label="Retirer la photo">×</button>
                                </div>`
-                            : `<label class="text-center text-[10px] font-semibold text-slate-400 hover:text-emerald-600 cursor-pointer select-none">📷 Photo<input type="file" accept="image/*" class="hidden" onchange="setSportDayPhoto('${dateStr}', this)"></label>`}
-                        <label class="flex items-center justify-center gap-1.5 text-[10px] font-semibold ${done ? 'text-emerald-700' : 'text-slate-400'} cursor-pointer select-none pt-0.5">
-                            <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleSportWeekDone('${dateStr}', this.checked)" class="w-3.5 h-3.5 rounded border-slate-300 text-emerald-500 focus:ring-emerald-400">
-                            Séance faite
-                        </label>
+                            : `<label class="aspect-video w-full rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[10px] font-semibold text-slate-400 hover:text-emerald-600 hover:border-emerald-300 cursor-pointer select-none">📷 Photo<input type="file" accept="image/*" class="hidden" onchange="setSportDayPhoto('${dateStr}', this)"></label>`}
                         <button type="button" onclick="swapSportDay('${dateStr}')" class="w-full rounded text-[9px] font-semibold transition-colors ${isSwapSource ? 'bg-emerald-500 text-white' : window.sportSwapSource ? 'bg-emerald-100 text-emerald-700' : 'text-slate-400 hover:text-emerald-500'}">${isSwapSource ? '✕ Annuler' : window.sportSwapSource ? '⇄ Échanger ici' : '⇄ Intervertir'}</button>
                     </div>
                 `;
