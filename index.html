@@ -218,7 +218,7 @@
             
             <!-- En-tête : Logo + Menu Profil Mobile à droite -->
             <div class="flex items-center justify-between w-full md:w-auto">
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-3 cursor-pointer select-none" role="button" tabindex="0" onclick="openDashboard()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDashboard();}" title="Tableau de bord">
                     <div class="p-2.5 bg-indigo-50 rounded-xl text-indigo-500">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
@@ -246,6 +246,10 @@
                         </button>
                         <!-- Menu déroulant -->
                         <div id="mobile-user-menu" class="hidden absolute right-0 mt-2 w-44 bg-white rounded-xl shadow-lg border border-slate-100 py-2 z-50">
+                            <button type="button" onclick="openDashboard()" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-2">
+                                <span class="w-4 text-center leading-none">📊</span>
+                                Tableau de bord
+                            </button>
                             <button type="button" onclick="openNotifModal()" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-2">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 11-6 0m6 0H9" />
@@ -295,7 +299,8 @@
                         <span>Se connecter</span>
                     </button>
                     <div id="user-info" class="hidden flex items-center gap-3">
-                        <img id="user-avatar" class="w-8 h-8 rounded-full border border-indigo-200" src="" alt="Avatar">
+                        <img id="user-avatar" onclick="openDashboard()" class="w-8 h-8 rounded-full border border-indigo-200 cursor-pointer" src="" alt="Avatar" title="Tableau de bord">
+                        <button type="button" onclick="openDashboard()" class="text-xs text-slate-500 hover:text-indigo-600 underline font-medium">Tableau de bord</button>
                         <button type="button" onclick="openNotifModal()" class="text-xs text-slate-500 hover:text-indigo-600 underline font-medium">Notifications</button>
                         <button id="btn-logout" class="text-xs text-slate-500 hover:text-rose-500 underline font-medium">Déconnexion</button>
                     </div>
@@ -1203,6 +1208,20 @@
     </div>
 
     <!-- MODAL : NOTIFICATIONS (menu du compte) -->
+    <!-- TABLEAU DE BORD : résumé du jour (repas, sport, poids, budget, tâches) -->
+    <div id="dashboard-modal" onclick="if(event.target === this) closeDashboard()" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-slate-50 rounded-2xl shadow-xl w-full max-w-2xl p-4 sm:p-6 space-y-4 my-2">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h3 class="font-bold text-slate-800 text-lg">📊 Tableau de bord</h3>
+                    <p id="dashboard-date" class="text-xs text-slate-400 capitalize"></p>
+                </div>
+                <button type="button" onclick="closeDashboard()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none" aria-label="Fermer">×</button>
+            </div>
+            <div id="dashboard-body" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+    </div>
+
     <div id="notif-modal" onclick="if(event.target === this) closeNotifModal()" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5 space-y-4">
             <div class="flex items-center justify-between">
@@ -5123,6 +5142,144 @@
             document.getElementById('mobile-user-menu').classList.add('hidden');
             updateMenuNotifBox();
             document.getElementById('notif-modal').classList.remove('hidden');
+        }
+
+        // --- TABLEAU DE BORD ---
+        // Résumé du jour, ouvert depuis le logo ou le menu de la photo de profil. Tout est calculé
+        // à l'ouverture à partir des données déjà en mémoire (rien n'est stocké ni modifié).
+        function openDashboard() {
+            const menu = document.getElementById('mobile-user-menu');
+            if (menu) menu.classList.add('hidden');
+            renderDashboard();
+            document.getElementById('dashboard-modal').classList.remove('hidden');
+        }
+
+        function closeDashboard() {
+            document.getElementById('dashboard-modal').classList.add('hidden');
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeDashboard();
+        });
+
+        // Montant restant pour finir la période budgétaire EN COURS (du 20 au 20), quel que soit le
+        // mois affiché dans l'onglet Budget : même calcul que le "Restant total" de renderBudgetPlan.
+        function computeCurrentBudgetRestant() {
+            const anchor = getBudgetPeriodAnchor();
+            const plan = getBudgetPlanForMonth(anchor);
+            const sum = (section, field) => (plan[section] || []).reduce((t, l) => t + (parseFloat(l[field]) || 0), 0);
+            const r = plan.ressources || {};
+            const restantAvant = (r.salaire || 0) - (r.decouvert || 0) - sum('fixe', 'prevu') - sum('variable', 'prevu') - sum('epargne', 'prevu');
+            const norm = s => (s || '').trim().toLowerCase();
+            const variableLabels = new Set((plan.variable || []).map(l => norm(l.label)));
+            const spent = window.budgetTransactions
+                .filter(t => isDateInBudgetPeriod(t.date, anchor) && t.category !== 'Fixe' && !variableLabels.has(norm(t.category)))
+                .reduce((t, x) => t + (parseFloat(x.amount) || 0), 0);
+            return restantAvant - spent;
+        }
+
+        function renderDashboard() {
+            const body = document.getElementById('dashboard-body');
+            if (!body) return;
+            const esc = escapeMealText;
+            const now = new Date();
+            const todayISO = formatDateISO(now);
+            const habitKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+
+            document.getElementById('dashboard-date').innerText =
+                now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+            const card = (title, color, content, wide) => `
+                <div class="bg-white rounded-2xl border border-slate-100 shadow-xs p-4 ${wide ? 'sm:col-span-2' : ''}">
+                    <div class="text-[11px] font-bold uppercase tracking-wide ${color} mb-2">${title}</div>
+                    ${content}
+                </div>`;
+
+            // Repas du jour
+            const plan = window.mealPlans[todayISO] || {};
+            const mealLine = (label, field) => {
+                const m = normalizeMeal(plan[field]);
+                const unknown = !!plan[field + 'Unknown'];
+                const text = unknown ? (m.note || 'Repas incertain') : m.texte.trim();
+                return `<div class="text-sm"><span class="text-[10px] font-semibold text-slate-400 uppercase mr-1">${label}</span>` +
+                    (text ? `<span class="text-slate-700 whitespace-pre-line">${esc(text)}</span>` : `<span class="text-slate-300">Non prévu</span>`) + `</div>`;
+            };
+            const mealsHtml = card('🍳 Au menu aujourd\'hui', 'text-amber-600',
+                `<div class="space-y-1.5">${mealLine('Midi', 'lunch')}${mealLine('Soir', 'dinner')}</div>`);
+
+            // Sport du jour
+            const sportNote = (window.sportWeekPlans[todayISO] || '').trim();
+            const sportDone = !!window.sportWeekDone[todayISO];
+            const sportHtml = card('💪 Sport', 'text-emerald-600', sportNote
+                ? `<div class="text-sm text-slate-700 whitespace-pre-line">${esc(sportNote)}</div>
+                   <div class="mt-2 text-xs font-semibold ${sportDone ? 'text-emerald-600' : 'text-slate-400'}">${sportDone ? '✓ Séance faite' : 'Séance à faire'}</div>`
+                : `<div class="text-sm text-slate-600">😴 Jour de repos</div>`);
+
+            // Poids : dernière mesure + écart avec la précédente
+            const measures = [...window.sportMeasurements].filter(m => m.weight !== undefined && m.weight !== null && m.weight !== '')
+                .sort((a, b) => a.date.localeCompare(b.date));
+            let weightContent = `<div class="text-sm text-slate-300">Aucune mesure</div>`;
+            if (measures.length) {
+                const last = measures[measures.length - 1];
+                const prev = measures.length > 1 ? measures[measures.length - 2] : null;
+                const w = parseFloat(last.weight);
+                let delta = '';
+                if (prev) {
+                    const d = Math.round((w - parseFloat(prev.weight)) * 10) / 10;
+                    delta = `<span class="text-xs font-semibold ${d > 0 ? 'text-rose-500' : d < 0 ? 'text-emerald-600' : 'text-slate-400'} ml-2">${d > 0 ? '+' : ''}${String(d).replace('.', ',')} kg</span>`;
+                }
+                weightContent = `<div class="text-2xl font-extrabold text-slate-800">${String(w).replace('.', ',')} <span class="text-sm font-semibold text-slate-400">kg</span>${delta}</div>
+                    <div class="text-[11px] text-slate-400 mt-0.5">Mesure du ${formatDateFRShort(last.date)}</div>`;
+            }
+            const weightHtml = card('⚖️ Poids', 'text-indigo-600', weightContent);
+
+            // Budget : restant pour finir la période en cours + jours avant la paie
+            let budgetContent;
+            try {
+                const restant = computeCurrentBudgetRestant();
+                const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                let payday = new Date(now.getFullYear(), now.getMonth(), 20);
+                if (today0.getDate() > 20) payday = new Date(payday.getFullYear(), payday.getMonth() + 1, 20);
+                const days = Math.round((payday - today0) / 86400000);
+                budgetContent = `<div class="text-2xl font-extrabold ${restant < 0 ? 'text-rose-600' : 'text-slate-800'}">${formatEuro(restant)}</div>
+                    <div class="text-[11px] text-slate-400 mt-0.5">${days === 0 ? 'Paie aujourd\'hui !' : `Prochaine paie dans ${days} j`}</div>`;
+            } catch (e) {
+                budgetContent = `<div class="text-sm text-slate-300">Indisponible</div>`;
+            }
+            const budgetHtml = card('💰 Restant du mois', 'text-sky-600', budgetContent);
+
+            // Habitudes cochées aujourd'hui (mêmes règles que le tableau des habitudes)
+            const isRestDay = !!(window.habitRestDays && window.habitRestDays[habitKey]);
+            const todayHabits = (window.habits || []).filter(h => {
+                const archived = !!(h.deletedFrom && now.getMonth() === h.deletedFrom.month && now.getDate() >= h.deletedFrom.day);
+                const sonOff = isSonHabit(h) && !isSonDay(now);
+                return !archived && !sonOff && h.history[habitKey] !== 'na';
+            });
+            const doneHabits = todayHabits.filter(h => h.history[habitKey] === true);
+            const todoHabits = todayHabits.filter(h => h.history[habitKey] !== true);
+            let habitsContent;
+            if (isRestDay) {
+                habitsContent = `<div class="text-sm text-amber-600 font-semibold">🌿 Journée tranquille</div>`;
+            } else if (!todayHabits.length) {
+                habitsContent = `<div class="text-sm text-slate-300">Aucune habitude aujourd'hui</div>`;
+            } else {
+                habitsContent = `<div class="text-2xl font-extrabold text-slate-800">${doneHabits.length}<span class="text-sm font-semibold text-slate-400"> / ${todayHabits.length} cochées</span></div>` +
+                    (todoHabits.length
+                        ? `<div class="text-xs text-slate-500 mt-1.5">À faire : ${todoHabits.map(h => esc(h.title)).join(' · ')}</div>`
+                        : `<div class="text-xs font-semibold text-emerald-600 mt-1.5">🎉 Tout est coché !</div>`);
+            }
+            const habitsHtml = card('🌱 Habitudes du jour', 'text-emerald-600', habitsContent);
+
+            // To-do : tâches faites / à faire, tous blocs confondus
+            const allTasks = Object.values(window.todoData || {}).flat();
+            const doneTasks = allTasks.filter(t => t.completed).length;
+            const todoTasks = allTasks.length - doneTasks;
+            const todoHtml = card('🎯 To-do', 'text-violet-600', allTasks.length
+                ? `<div class="text-2xl font-extrabold text-slate-800">${doneTasks}<span class="text-sm font-semibold text-slate-400"> faite${doneTasks > 1 ? 's' : ''}</span></div>
+                   <div class="text-xs ${todoTasks ? 'text-slate-500' : 'font-semibold text-emerald-600'} mt-1.5">${todoTasks ? `${todoTasks} tâche${todoTasks > 1 ? 's' : ''} à faire` : '🎉 Plus rien à faire !'}</div>`
+                : `<div class="text-sm text-slate-300">Aucune tâche</div>`);
+
+            body.innerHTML = mealsHtml + sportHtml + weightHtml + budgetHtml + habitsHtml + todoHtml;
         }
 
         function closeNotifModal() {
