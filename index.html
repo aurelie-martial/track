@@ -5575,6 +5575,31 @@
             reader.readAsDataURL(file);
         }
 
+        // Intervertir 2 jours du semainier sport (même principe que le semainier repas) : 1er clic
+        // sur "Intervertir" = jour source, 2e clic sur "Échanger ici" d'un autre jour = échange du
+        // texte et de la photo. L'état "séance faite" reste attaché au jour (il reflète la réalité).
+        window.sportSwapSource = null;
+        function swapSportDay(dateStr) {
+            const source = window.sportSwapSource;
+            if (!source) {
+                window.sportSwapSource = dateStr;
+            } else {
+                window.sportSwapSource = null;
+                if (source !== dateStr) {
+                    const noteA = window.sportWeekPlans[source] || '';
+                    const noteB = window.sportWeekPlans[dateStr] || '';
+                    const photoA = window.sportWeekPhotos[source];
+                    const photoB = window.sportWeekPhotos[dateStr];
+                    window.sportWeekPlans[source] = noteB;
+                    window.sportWeekPlans[dateStr] = noteA;
+                    if (photoB) window.sportWeekPhotos[source] = photoB; else delete window.sportWeekPhotos[source];
+                    if (photoA) window.sportWeekPhotos[dateStr] = photoA; else delete window.sportWeekPhotos[dateStr];
+                    saveData();
+                }
+            }
+            renderSportWeekPlanner();
+        }
+
         function removeSportDayPhoto(dateStr) {
             delete window.sportWeekPhotos[dateStr];
             saveData();
@@ -5610,6 +5635,7 @@
                 const note = window.sportWeekPlans[dateStr] || '';
                 const done = isSportDayDone(dateStr);
                 const photo = window.sportWeekPhotos[dateStr];
+                const isSwapSource = window.sportSwapSource === dateStr;
 
                 let borderClass = isToday ? 'border-emerald-400 ring-1 ring-emerald-200' : 'border-slate-100';
                 let bgClass = 'bg-slate-50/50';
@@ -5624,7 +5650,7 @@
                             <div class="text-[10px] font-bold uppercase tracking-wide ${isToday ? 'text-emerald-600' : 'text-slate-400'}">${sportWeekDayHeaders[i]}</div>
                             <div class="text-xs font-bold ${isToday ? 'text-emerald-700' : 'text-slate-600'}">${dateObj.getDate()}</div>
                         </div>
-                        <textarea rows="4" placeholder="..." ${done ? 'disabled' : ''} onchange="updateSportWeekNote('${dateStr}', this.value)" class="compact-textarea w-full px-2 py-1 rounded-lg border border-slate-200 text-[11px] focus:outline-none focus:border-emerald-400 resize-none ${done ? 'bg-emerald-50 text-slate-500 cursor-not-allowed' : 'bg-white'}">${note}</textarea>
+                        <textarea rows="1" placeholder="..." ${done ? 'disabled' : ''} onchange="updateSportWeekNote('${dateStr}', this.value)" class="compact-textarea w-full px-2 py-1 rounded-lg border border-slate-200 text-[11px] focus:outline-none focus:border-emerald-400 resize-none ${done ? 'bg-emerald-50 text-slate-500 cursor-not-allowed' : 'bg-white'}">${note}</textarea>
                         ${photo
                             ? `<div class="relative">
                                    <img src="${photo}" alt="Séance du ${dateStr}" class="w-full rounded-lg object-cover aspect-video">
@@ -5635,6 +5661,7 @@
                             <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleSportWeekDone('${dateStr}', this.checked)" class="w-3.5 h-3.5 rounded border-slate-300 text-emerald-500 focus:ring-emerald-400">
                             Séance faite
                         </label>
+                        <button type="button" onclick="swapSportDay('${dateStr}')" class="w-full rounded text-[9px] font-semibold transition-colors ${isSwapSource ? 'bg-emerald-500 text-white' : window.sportSwapSource ? 'bg-emerald-100 text-emerald-700' : 'text-slate-400 hover:text-emerald-500'}">${isSwapSource ? '✕ Annuler' : window.sportSwapSource ? '⇄ Échanger ici' : '⇄ Intervertir'}</button>
                     </div>
                 `;
             }
