@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
 <meta name="robots" content="noindex">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
     <link rel="apple-touch-icon" href="lily-tracker.png">
 <link rel="icon" type="image/png" href="lily-tracker.png" />
     <!-- Nom personnalisé sous l'icône de l'écran d'accueil -->
@@ -38,6 +38,11 @@
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
             background-color: #f7f9fa;
+        }
+        /* Pas de zoom au double-tap : on peut taper plusieurs fois de suite sur les cases à cocher
+           sans que la page zoome (le défilement et le pincement restent gérés par le navigateur). */
+        html, body, button, input, select, textarea, label, a, summary, [role="button"], [onclick] {
+            touch-action: manipulation;
         }
         .tab-content {
             display: none;
