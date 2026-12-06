@@ -5260,6 +5260,37 @@
             window.scrollTo({ top: 0 });
         }
 
+        // Saisie rapide de l'humeur du jour depuis le tableau de bord (même données que l'onglet
+        // Humeur) : un second appui sur l'émoji déjà choisi l'efface.
+        window.dashboardMoodAreasOpen = false;
+        function getTodayMoodKey() {
+            const n = new Date();
+            return `${n.getFullYear()}-${n.getMonth()}-${n.getDate()}`;
+        }
+        function setDashboardMood(level) {
+            const key = getTodayMoodKey();
+            if (window.moodHistory[key] === level) delete window.moodHistory[key];
+            else window.moodHistory[key] = level;
+            saveData();
+            if (typeof renderMoodTracker === 'function') renderMoodTracker();
+            renderDashboard();
+        }
+        function setDashboardMoodArea(area, level) {
+            const key = getTodayMoodKey();
+            const day = Object.assign({}, window.moodAreas[key]);
+            if (day[area] === level) delete day[area];
+            else day[area] = level;
+            if (Object.keys(day).length) window.moodAreas[key] = day;
+            else delete window.moodAreas[key];
+            saveData();
+            if (typeof renderMoodTracker === 'function') renderMoodTracker();
+            renderDashboard();
+        }
+        function toggleDashboardMoodAreas() {
+            window.dashboardMoodAreasOpen = !window.dashboardMoodAreasOpen;
+            renderDashboard();
+        }
+
         function renderDashboard() {
             const body = document.getElementById('dashboard-body');
             if (!body) return;
@@ -5272,7 +5303,7 @@
                 now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
             const card = (title, color, content, target) => `
-                <div role="button" tabindex="0" onclick="openFromDashboard('${target}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openFromDashboard('${target}');}" class="bg-white rounded-2xl border border-slate-100 shadow-xs p-4 cursor-pointer hover:border-indigo-200 hover:shadow-sm active:scale-[0.99] transition-all">
+                <div role="button" tabindex="0" onclick="openFromDashboard('${target}')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openFromDashboard('${target}');}" class="bg-white rounded-2xl border border-slate-100 shadow-xs p-4 cursor-pointer hover:border-indigo-200 hover:shadow-sm active:scale-[0.99] transition-all">
                     <div class="text-[11px] font-bold uppercase tracking-wide ${color} mb-2">${title}</div>
                     ${content}
                 </div>`;
@@ -5369,12 +5400,16 @@
                 const lvl = getAreaLevel(habitKey, a.key);
                 return lvl ? `<span class="text-xs text-slate-500 whitespace-nowrap">${a.label} ${getMoodEmoji(lvl)}</span>` : '';
             }).filter(Boolean).join('');
-            const moodHtml = card('😊 Humeur', 'text-pink-600', (moodEmoji || areaChips || moodComment)
-                ? `<div class="flex items-center gap-3">
-                       <span class="text-3xl leading-none">${moodEmoji || '➖'}</span>
-                       <div class="flex flex-wrap gap-x-3 gap-y-1">${areaChips}</div>
-                   </div>` + (moodComment ? `<div class="text-xs text-slate-500 mt-2 line-clamp-3 whitespace-pre-line">${esc(moodComment)}</div>` : '')
-                : `<div class="text-sm text-slate-300">Pas encore renseignée aujourd'hui</div>`, 'mood');
+            const moodBtn = (emoji, selected, onclick, size) => `<button type="button" onclick="event.stopPropagation();${onclick}" class="${size} leading-none rounded-xl p-1 transition-all ${selected ? 'bg-pink-100 ring-2 ring-pink-300' : 'opacity-50 hover:opacity-100'}">${emoji}</button>`;
+            const moodRow = `<div class="flex items-center justify-between gap-1">${MOOD_LEVELS.map(m => moodBtn(m.emoji, moodLevel === m.level, `setDashboardMood(${m.level})`, 'text-2xl')).join('')}</div>`;
+            const areasOpen = window.dashboardMoodAreasOpen;
+            const areasHtml = areasOpen
+                ? `<div class="mt-3 space-y-1.5">${MOOD_AREAS.map(a => `<div class="flex items-center justify-between gap-1"><span class="text-[11px] font-semibold text-slate-500 w-20 shrink-0">${a.label}</span>${MOOD_LEVELS.map(m => moodBtn(m.emoji, getAreaLevel(habitKey, a.key) === m.level, `setDashboardMoodArea('${a.key}', ${m.level})`, 'text-base')).join('')}</div>`).join('')}</div>`
+                : (areaChips ? `<div class="flex flex-wrap gap-x-3 gap-y-1 mt-2">${areaChips}</div>` : '');
+            const moodHtml = card('😊 Humeur', 'text-pink-600',
+                moodRow + areasHtml +
+                `<button type="button" onclick="event.stopPropagation();toggleDashboardMoodAreas()" class="mt-2 text-[11px] font-semibold text-slate-400 hover:text-pink-600">${areasOpen ? '− Masquer les domaines' : '＋ Couple, amitiés, taf'}</button>` +
+                (moodComment ? `<div class="text-xs text-slate-500 mt-2 line-clamp-3 whitespace-pre-line">${esc(moodComment)}</div>` : ''), 'mood');
 
             // To-do : tâches faites / à faire, tous blocs confondus
             const allTasks = Object.values(window.todoData || {}).flat();
