@@ -5290,7 +5290,7 @@
             const sportDone = isSportDayDone(todayISO);
             const sportPhoto = window.sportWeekPhotos[todayISO];
             const sportHtml = card('💪 Sport', 'text-emerald-600', (sportNote || sportPhoto)
-                ? (sportPhoto ? `<img src="${sportPhoto}" alt="Séance du jour" class="w-full rounded-lg object-cover aspect-video mb-2">` : '') + `<div class="text-sm text-slate-700 whitespace-pre-line">${esc(sportNote)}</div>
+                ? (sportPhoto ? `<img src="${sportPhoto}" alt="Séance du jour" class="w-full rounded-lg object-cover aspect-video mb-2">` : (getSportDefaultVisual(sportNote) ? `<div class="w-full rounded-lg overflow-hidden aspect-video mb-2">${getSportDefaultVisual(sportNote).svg}</div>` : '')) + `<div class="text-sm text-slate-700 whitespace-pre-line">${esc(sportNote)}</div>
                    <div class="mt-2 text-xs font-semibold ${sportDone ? 'text-emerald-600' : 'text-slate-400'}">${sportDone ? '✓ Séance faite' : 'Séance à faire'}</div>`
                 : `<div class="text-sm text-slate-600">😴 Jour de repos</div>`, 'sport');
 
@@ -5602,9 +5602,42 @@
             renderSportWeekPlanner();
         }
 
+        // Visuels par défaut du semainier Sport : quand le texte du jour contient un mot-clé et
+        // qu'aucune photo n'est ajoutée, ce dessin (SVG intégré, aucun fichier) prend la place de la
+        // photo. Pour un autre sport, il suffit d'ajouter une entrée à cette liste.
+        const SPORT_DEFAULT_VISUALS = [
+            {
+                label: 'Run',
+                pattern: /\b(run|running|footing|course à pied)\b/i,
+                svg: `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg" class="w-full h-full" role="img" aria-label="Run" preserveAspectRatio="xMidYMid slice">
+                    <defs><linearGradient id="runBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d1fae5"/><stop offset="1" stop-color="#bae6fd"/></linearGradient></defs>
+                    <rect width="160" height="90" fill="url(#runBg)"/>
+                    <circle cx="128" cy="22" r="10" fill="#fde68a"/>
+                    <rect y="78" width="160" height="12" fill="#6ee7b7"/>
+                    <path d="M0 78 H160" stroke="#34d399" stroke-width="2"/>
+                    <g stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"><path d="M18 40 H40"/><path d="M10 52 H34"/><path d="M22 64 H42"/></g>
+                    <g stroke="#0f766e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                        <path d="M86 34 L78 56"/>
+                        <path d="M85 39 L97 46 L103 38"/>
+                        <path d="M85 39 L72 46 L66 54"/>
+                        <path d="M78 56 L93 63 L97 76"/>
+                        <path d="M78 56 L70 67 L55 70"/>
+                    </g>
+                    <circle cx="89" cy="26" r="7" fill="#0f766e"/>
+                </svg>`
+            }
+        ];
+
+        function getSportDefaultVisual(note) {
+            return SPORT_DEFAULT_VISUALS.find(v => v.pattern.test(note || '')) || null;
+        }
+
         function updateSportWeekNote(dateStr, value) {
+            const before = getSportDefaultVisual(window.sportWeekPlans[dateStr]);
             window.sportWeekPlans[dateStr] = value;
             saveData();
+            // Re-rendu uniquement si le visuel par défaut apparaît/disparaît (évite de perdre le focus).
+            if (before !== getSportDefaultVisual(value)) renderSportWeekPlanner();
         }
 
         // Coche/décoche "séance faite" pour un jour du semainier sport : la case se grise
@@ -5721,6 +5754,7 @@
                 const note = window.sportWeekPlans[dateStr] || '';
                 const done = isSportDayDone(dateStr);
                 const photo = window.sportWeekPhotos[dateStr];
+                const defaultVisual = photo ? null : getSportDefaultVisual(note);
                 const isSwapSource = window.sportSwapSource === dateStr;
 
                 let borderClass = isToday ? 'border-emerald-400 ring-1 ring-emerald-200' : 'border-slate-100';
@@ -5742,7 +5776,9 @@
                                    <img src="${photo}" alt="Séance du ${dateStr}" class="w-full h-full rounded-lg object-cover">
                                    <button type="button" onclick="removeSportDayPhoto('${dateStr}')" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/50 text-white text-xs leading-none" aria-label="Retirer la photo">×</button>
                                </div>`
-                            : `<label class="aspect-video w-full rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[10px] font-semibold text-slate-400 hover:text-emerald-600 hover:border-emerald-300 cursor-pointer select-none">📷 Photo<input type="file" accept="image/*" class="hidden" onchange="setSportDayPhoto('${dateStr}', this)"></label>`}
+                            : (defaultVisual
+                                ? `<label class="relative block aspect-video w-full rounded-lg overflow-hidden cursor-pointer select-none" title="Visuel ${defaultVisual.label} par défaut — touche pour ajouter ta photo">${defaultVisual.svg}<span class="absolute bottom-0.5 right-1 text-[10px] bg-white/70 rounded px-1">📷</span><input type="file" accept="image/*" class="hidden" onchange="setSportDayPhoto('${dateStr}', this)"></label>`
+                                : `<label class="aspect-video w-full rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[10px] font-semibold text-slate-400 hover:text-emerald-600 hover:border-emerald-300 cursor-pointer select-none">📷 Photo<input type="file" accept="image/*" class="hidden" onchange="setSportDayPhoto('${dateStr}', this)"></label>`)}
                         <button type="button" onclick="swapSportDay('${dateStr}')" class="w-full rounded text-[9px] font-semibold transition-colors ${isSwapSource ? 'bg-emerald-500 text-white' : window.sportSwapSource ? 'bg-emerald-100 text-emerald-700' : 'text-slate-400 hover:text-emerald-500'}">${isSwapSource ? '✕ Annuler' : window.sportSwapSource ? '⇄ Échanger ici' : '⇄ Intervertir'}</button>
                     </div>
                 `;
