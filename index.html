@@ -5245,6 +5245,10 @@
             return restantAvant - spent;
         }
 
+        // Lien d'ouverture de Grity : Raccourci iOS nommé "Grity" (action « Ouvrir l'app »), car Grity
+        // ne documente pas de lien direct vers son app.
+        const GRITY_OPEN_URL = 'shortcuts://run-shortcut?name=Grity';
+
         // Un clic sur une carte du tableau de bord ouvre l'onglet correspondant.
         function openFromDashboard(target) {
             if (target === 'meals') { switchTab('sport-nutrition'); switchSportNutritionSubTab('recipes'); }
@@ -5289,8 +5293,16 @@
             const sportNote = (window.sportWeekPlans[todayISO] || '').trim();
             const sportDone = isSportDayDone(todayISO);
             const sportPhoto = window.sportWeekPhotos[todayISO];
+            // Un clic sur la séance (photo + texte) ouvre Grity via un Raccourci iOS nommé "Grity"
+            // (action « Ouvrir l'app »). Le reste de la carte ouvre le semainier Sport.
+            const sportVisual = sportPhoto
+                ? `<img src="${sportPhoto}" alt="Séance du jour" class="w-full rounded-lg object-cover aspect-video mb-2">`
+                : (getSportDefaultVisual(sportNote) ? `<div class="w-full rounded-lg overflow-hidden aspect-video mb-2">${getSportDefaultVisual(sportNote).svg}</div>` : '');
             const sportHtml = card('💪 Sport', 'text-emerald-600', (sportNote || sportPhoto)
-                ? (sportPhoto ? `<img src="${sportPhoto}" alt="Séance du jour" class="w-full rounded-lg object-cover aspect-video mb-2">` : (getSportDefaultVisual(sportNote) ? `<div class="w-full rounded-lg overflow-hidden aspect-video mb-2">${getSportDefaultVisual(sportNote).svg}</div>` : '')) + `<div class="text-sm text-slate-700 whitespace-pre-line">${esc(sportNote)}</div>
+                ? `<a href="${GRITY_OPEN_URL}" onclick="event.stopPropagation()" class="block rounded-lg" title="Ouvrir Grity">
+                       ${sportVisual}<div class="text-sm text-slate-700 whitespace-pre-line">${esc(sportNote)}</div>
+                       <div class="mt-1 text-[11px] font-semibold text-emerald-600">↗ Ouvrir Grity</div>
+                   </a>
                    <div class="mt-2 text-xs font-semibold ${sportDone ? 'text-emerald-600' : 'text-slate-400'}">${sportDone ? '✓ Séance faite' : 'Séance à faire'}</div>`
                 : `<div class="text-sm text-slate-600">😴 Jour de repos</div>`, 'sport');
 
