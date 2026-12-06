@@ -618,12 +618,12 @@
 
             <!-- Semainier sport : 1 bloc de texte libre par jour pour organiser les séances -->
             <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-                <div class="p-4 sm:p-6 bg-slate-50/50 border-b border-slate-100 flex flex-wrap items-center justify-end gap-3">
-                    <div class="flex items-center gap-1.5 sm:gap-2">
+                <div class="p-4 sm:p-6 bg-slate-50/50 border-b border-slate-100 flex flex-col items-start gap-3">
+                    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                         <button onclick="navigateSportWeek(-1)" class="px-2 sm:px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg shadow-xs font-bold text-sm transition-colors">←</button>
                         <span id="sport-week-label" class="text-xs sm:text-sm font-bold text-emerald-700 min-w-[140px] text-center"></span>
                         <button onclick="navigateSportWeek(1)" class="px-2 sm:px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg shadow-xs font-bold text-sm transition-colors">→</button>
-                        <button onclick="goToSportCurrentWeek()" class="ml-1 px-2 sm:px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap">Semaine en cours</button>
+                        <button onclick="goToSportCurrentWeek()" class="ml-1 px-2 sm:px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap" title="Revenir à la semaine en cours">En cours</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
