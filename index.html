@@ -44,6 +44,22 @@
         html, body, button, input, select, textarea, label, a, summary, [role="button"], [onclick] {
             touch-action: manipulation;
         }
+        /* Thème par année : en 2027 la couleur d'accent de l'app (logo, onglets actifs, boutons,
+           pastilles...) passe de l'indigo au rose vieux. L'année est posée sur <html data-year-theme>
+           au chargement ; 2026 et les années sans thème gardent l'indigo d'origine. */
+        html[data-year-theme="2027"] {
+            --color-indigo-50: oklch(97% 0.012 15);
+            --color-indigo-100: oklch(94% 0.025 15);
+            --color-indigo-200: oklch(89% 0.045 12);
+            --color-indigo-300: oklch(81% 0.075 10);
+            --color-indigo-400: oklch(72% 0.1 8);
+            --color-indigo-500: oklch(63% 0.115 8);
+            --color-indigo-600: oklch(55% 0.115 8);
+            --color-indigo-700: oklch(47% 0.1 8);
+            --color-indigo-800: oklch(40% 0.085 8);
+            --color-indigo-900: oklch(34% 0.07 8);
+            --color-indigo-950: oklch(25% 0.05 8);
+        }
         .tab-content {
             display: none;
         }
@@ -8537,6 +8553,7 @@
             try { savedTab = localStorage.getItem('lilytracker-active-tab'); } catch (e) {}
             // Année affichée dans le titre et le pied de page (année en cours, 2026 au minimum).
             const appYear = Math.max(2026, new Date().getFullYear());
+            document.documentElement.dataset.yearTheme = String(appYear);
             const yearLabel = document.getElementById('app-year-label'); if (yearLabel) yearLabel.innerText = appYear;
             const footerYear = document.getElementById('footer-year'); if (footerYear) footerYear.innerText = appYear;
             document.title = `Lily Tracker ${appYear}`;
