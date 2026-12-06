@@ -294,7 +294,7 @@
                         🌱 Tracker
                     </button>
                     <button onclick="switchTab('todo')" id="btn-todo" class="tab-btn flex-1 md:flex-none px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
-                        🎯 Todo
+                        Todo
                     </button>
                     <!-- ONGLET AGENDA EN 3EME POSITION -->
                     <button onclick="switchTab('agenda')" id="btn-agenda" class="tab-btn flex-1 md:flex-none px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
@@ -372,10 +372,10 @@
         <section id="habit-tracker" class="tab-content active space-y-6">
             <div class="flex bg-slate-100 p-1 rounded-xl w-fit gap-1">
                 <button onclick="switchHabitTrackerSubTab('habits')" id="btn-subtab-habits" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 bg-white text-indigo-600 shadow-sm">
-                    🌱 Habitudes
+                    Habitudes
                 </button>
                 <button onclick="switchHabitTrackerSubTab('mood')" id="btn-subtab-mood" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
-                    😊 Humeur
+                    Humeur
                 </button>
             </div>
 
@@ -492,10 +492,10 @@
         <section id="todo" class="tab-content space-y-6">
             <div class="flex bg-slate-100 p-1 rounded-xl w-fit gap-1">
                 <button onclick="switchTodoSubTab('todo-list')" id="btn-subtab-todo-list" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 bg-white text-indigo-600 shadow-sm">
-                    🎯 Todo
+                    Todo
                 </button>
                 <button onclick="switchTodoSubTab('plan-2026')" id="btn-subtab-plan-2026" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
-                    📅 2026
+                    2026
                 </button>
             </div>
 
@@ -648,10 +648,10 @@
         <section id="sport-nutrition" class="tab-content space-y-6">
             <div class="flex bg-slate-100 p-1 rounded-xl w-fit gap-1">
                 <button onclick="switchSportNutritionSubTab('recipes')" id="btn-subtab-recipes" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 bg-white text-indigo-600 shadow-sm">
-                    🍳 Recette
+                    Recette
                 </button>
                 <button onclick="switchSportNutritionSubTab('sport')" id="btn-subtab-sport" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
-                    💪 Sport
+                    Sport
                 </button>
             </div>
 
@@ -907,10 +907,10 @@
         <section id="budget" class="tab-content space-y-6">
             <div class="flex bg-slate-100 p-1 rounded-xl w-fit gap-1">
                 <button onclick="switchBudgetSubTab('budget-main')" id="btn-subtab-budget-main" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 bg-white text-indigo-600 shadow-sm">
-                    💳 Budget
+                    Budget
                 </button>
                 <button onclick="switchBudgetSubTab('budget-savings')" id="btn-subtab-budget-savings" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
-                    🐖 Épargne
+                    Épargne
                 </button>
             </div>
 
@@ -6407,7 +6407,7 @@
 
         function populatePlanYearSelect() {
             const tabBtn = document.getElementById('btn-subtab-plan-2026');
-            if (tabBtn) tabBtn.innerText = `📅 ${window.planYear}`;
+            if (tabBtn) tabBtn.innerText = String(window.planYear);
             const reportBtn = document.getElementById('plan-report-btn');
             if (reportBtn) {
                 reportBtn.classList.toggle('hidden', window.planYear <= 2026);
