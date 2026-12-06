@@ -380,7 +380,6 @@
             </div>
 
             <div class="flex items-center flex-nowrap gap-2 bg-white p-2 rounded-2xl border border-slate-100 shadow-xs w-fit">
-                <select id="habit-year-select" onchange="changeYear(this.value)" aria-label="Année" class="bg-slate-100 font-semibold border border-slate-200 rounded-xl text-indigo-700 text-[11px] px-2 py-1.5 cursor-pointer shrink-0 focus:ring-0"></select>
                 <div id="habit-month-nav" class="hidden md:flex items-center bg-slate-100 p-1 rounded-xl gap-1 border border-slate-200 shrink-0">
                     <button onclick="navigateMonth(-1)" class="px-2 py-1 bg-white hover:bg-slate-50 text-slate-700 rounded-lg shadow-xs font-semibold text-[11px]">
                         ←
@@ -399,6 +398,7 @@
                         <option value="10">Nov.</option>
                         <option value="11">Déc.</option>
                     </select>
+                    <span id="habit-year-badge" class="hidden text-[11px] font-semibold text-indigo-700 pr-1"></span>
                     <button onclick="navigateMonth(1)" class="px-2 py-1 bg-white hover:bg-slate-50 text-slate-700 rounded-lg shadow-xs font-semibold text-[11px]">
                         →
                     </button>
@@ -515,7 +515,6 @@
             <div id="subtab-plan-2026" class="subtab-content space-y-6">
                 <div class="bg-white p-3 sm:p-4 rounded-2xl border border-slate-100 shadow-xs flex items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-2">
-                        <select id="plan-year-select" onchange="changePlanYear(this.value)" aria-label="Année du plan" class="bg-slate-100 font-semibold border border-slate-200 rounded-xl text-indigo-700 text-[11px] px-2 py-1.5 cursor-pointer focus:ring-0"></select>
                         <span id="plan-completion-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200">0% terminé</span>
                         <button type="button" id="plan-report-btn" onclick="reportPlanGoalsFromPreviousYear()" class="hidden text-[11px] font-semibold px-3 py-1 rounded-full bg-white hover:bg-indigo-50 text-indigo-600 border border-indigo-200 transition-colors"></button>
                     </div>
@@ -2630,14 +2629,14 @@
             return !!h.deletedFrom && habitDeletedYear(h) === year && month === h.deletedFrom.month && day >= h.deletedFrom.day;
         }
 
+        // Pas de menu d'année : les flèches des mois / jours passent d'une année à l'autre. L'année
+        // n'est écrite (à côté du mois) que lorsqu'on regarde une autre année que l'année en cours.
         function populateYearSelect() {
-            const select = document.getElementById('habit-year-select');
-            if (!select) return;
-            const maxYear = Math.max(new Date().getFullYear(), window.trackerYear) + 1;
-            let html = '';
-            for (let y = 2026; y <= maxYear; y++) html += `<option value="${y}">${y}</option>`;
-            if (select.innerHTML !== html) select.innerHTML = html;
-            select.value = String(window.trackerYear);
+            const badge = document.getElementById('habit-year-badge');
+            if (!badge) return;
+            const other = window.trackerYear !== new Date().getFullYear();
+            badge.classList.toggle('hidden', !other);
+            badge.innerText = other ? String(window.trackerYear) : '';
         }
 
         function changeYear(value) {
@@ -3671,7 +3670,8 @@
             const mobileDisplay = document.getElementById('mobile-day-display');
             if (mobileDisplay) {
                 const monthName = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][monthIndex];
-                mobileDisplay.innerText = `${pairStart < totalDays ? `${pairStart}-${pairStart + 1}` : pairStart} ${monthName}`;
+                const yearSuffix = window.trackerYear !== new Date().getFullYear() ? ` ${window.trackerYear}` : '';
+                mobileDisplay.innerText = `${pairStart < totalDays ? `${pairStart}-${pairStart + 1}` : pairStart} ${monthName}${yearSuffix}`;
             }
 
             const realToday = new Date();
@@ -6406,13 +6406,6 @@
         function getPlanGoalsForYear() { return planGoals.filter(g => planGoalYear(g) === window.planYear); }
 
         function populatePlanYearSelect() {
-            const select = document.getElementById('plan-year-select');
-            if (!select) return;
-            const maxYear = Math.max(new Date().getFullYear(), window.planYear) + 1;
-            let html = '';
-            for (let y = 2026; y <= maxYear; y++) html += `<option value="${y}">${y}</option>`;
-            if (select.innerHTML !== html) select.innerHTML = html;
-            select.value = String(window.planYear);
             const tabBtn = document.getElementById('btn-subtab-plan-2026');
             if (tabBtn) tabBtn.innerText = `📅 ${window.planYear}`;
             const reportBtn = document.getElementById('plan-report-btn');
