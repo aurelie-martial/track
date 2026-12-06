@@ -5198,6 +5198,7 @@
             else if (target === 'sport') { switchTab('sport-nutrition'); switchSportNutritionSubTab('sport'); }
             else if (target === 'budget') { switchTab('budget'); }
             else if (target === 'habits') { switchTab('habit-tracker'); switchHabitTrackerSubTab('habits'); }
+            else if (target === 'mood') { switchTab('habit-tracker'); switchHabitTrackerSubTab('mood'); }
             else if (target === 'todo') { switchTab('todo'); }
             window.scrollTo({ top: 0 });
         }
@@ -5295,6 +5296,21 @@
             }
             const habitsHtml = card('🌱 Habitudes du jour', 'text-emerald-600', habitsContent, 'habits');
 
+            // Humeur du jour (humeur générale + domaines), clé identique à celle des habitudes
+            const moodLevel = (window.moodHistory || {})[habitKey];
+            const moodEmoji = moodLevel ? getMoodEmoji(moodLevel) : null;
+            const moodComment = ((window.moodComments || {})[habitKey] || '').trim();
+            const areaChips = MOOD_AREAS.map(a => {
+                const lvl = getAreaLevel(habitKey, a.key);
+                return lvl ? `<span class="text-xs text-slate-500 whitespace-nowrap">${a.label} ${getMoodEmoji(lvl)}</span>` : '';
+            }).filter(Boolean).join('');
+            const moodHtml = card('😊 Humeur', 'text-pink-600', (moodEmoji || areaChips || moodComment)
+                ? `<div class="flex items-center gap-3">
+                       <span class="text-3xl leading-none">${moodEmoji || '➖'}</span>
+                       <div class="flex flex-wrap gap-x-3 gap-y-1">${areaChips}</div>
+                   </div>` + (moodComment ? `<div class="text-xs text-slate-500 mt-2 line-clamp-3 whitespace-pre-line">${esc(moodComment)}</div>` : '')
+                : `<div class="text-sm text-slate-300">Pas encore renseignée aujourd'hui</div>`, 'mood');
+
             // To-do : tâches faites / à faire, tous blocs confondus
             const allTasks = Object.values(window.todoData || {}).flat();
             const doneTasks = allTasks.filter(t => t.completed).length;
@@ -5304,7 +5320,7 @@
                    <div class="text-xs ${todoTasks ? 'text-slate-500' : 'font-semibold text-emerald-600'} mt-1.5">${todoTasks ? `${todoTasks} tâche${todoTasks > 1 ? 's' : ''} à faire` : '🎉 Plus rien à faire !'}</div>`
                 : `<div class="text-sm text-slate-300">Aucune tâche</div>`, 'todo');
 
-            body.innerHTML = mealsHtml + sportHtml + weightHtml + budgetHtml + habitsHtml + todoHtml;
+            body.innerHTML = mealsHtml + sportHtml + weightHtml + budgetHtml + habitsHtml + moodHtml + todoHtml;
         }
 
         function closeNotifModal() {
