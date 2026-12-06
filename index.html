@@ -18,7 +18,7 @@
     <link rel="manifest" href="manifest.json">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#4f46e5">
-    <title>Lily Tracker 2026</title>
+    <title>Lily Tracker</title>
     <!-- Tailwind CSS for styling -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <!-- Canvas Confetti Library -->
@@ -225,7 +225,7 @@
                         </svg>
                     </div>
                     <div>
-                        <h1 class="text-xl font-bold text-slate-800">LilyTracker <span class="text-indigo-400 font-medium">2026</span></h1>
+                        <h1 class="text-xl font-bold text-slate-800">LilyTracker <span id="app-year-label" class="text-indigo-400 font-medium">2026</span></h1>
                         <p class="text-xs text-slate-400">Discipline vaut mieux que motivation</p>
                     </div>
                 </div>
@@ -359,6 +359,7 @@
             </div>
 
             <div class="flex items-center flex-nowrap gap-2 bg-white p-2 rounded-2xl border border-slate-100 shadow-xs w-fit">
+                <select id="habit-year-select" onchange="changeYear(this.value)" aria-label="Année" class="bg-slate-100 font-semibold border border-slate-200 rounded-xl text-indigo-700 text-[11px] px-2 py-1.5 cursor-pointer shrink-0 focus:ring-0"></select>
                 <div id="habit-month-nav" class="hidden md:flex items-center bg-slate-100 p-1 rounded-xl gap-1 border border-slate-200 shrink-0">
                     <button onclick="navigateMonth(-1)" class="px-2 py-1 bg-white hover:bg-slate-50 text-slate-700 rounded-lg shadow-xs font-semibold text-[11px]">
                         ←
@@ -492,7 +493,11 @@
             <!-- SOUS-ONGLET: PLAN 2026 -->
             <div id="subtab-plan-2026" class="subtab-content space-y-6">
                 <div class="bg-white p-3 sm:p-4 rounded-2xl border border-slate-100 shadow-xs flex items-center justify-between gap-3">
-                    <span id="plan-completion-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200">0% terminé</span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="plan-year-select" onchange="changePlanYear(this.value)" aria-label="Année du plan" class="bg-slate-100 font-semibold border border-slate-200 rounded-xl text-indigo-700 text-[11px] px-2 py-1.5 cursor-pointer focus:ring-0"></select>
+                        <span id="plan-completion-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200">0% terminé</span>
+                        <button type="button" id="plan-report-btn" onclick="reportPlanGoalsFromPreviousYear()" class="hidden text-[11px] font-semibold px-3 py-1 rounded-full bg-white hover:bg-indigo-50 text-indigo-600 border border-indigo-200 transition-colors"></button>
+                    </div>
                     <button onclick="managePlanCategories()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-600 border border-indigo-200 font-semibold px-4 py-2 rounded-xl text-xs transition-colors flex items-center gap-1.5 w-fit">
                         ⚙️ Gérer les catégories Plan
                     </button>
@@ -1549,7 +1554,7 @@
     </div>
 
     <footer class="bg-white border-t border-slate-100 py-6 mt-12 text-center text-xs text-slate-400">
-        <p>© Made in Lily - 2026</p>
+        <p>© Made in Lily - <span id="footer-year">2026</span></p>
         <div class="mt-2 flex items-center justify-center">
             <button onclick="openAutoBackupRestoreModal()" class="text-slate-300 hover:text-slate-500 underline underline-offset-2">Restaurer une sauvegarde automatique</button>
         </div>
@@ -2590,6 +2595,38 @@
             return categoryColorPalette[colorIndex];
         }
 
+        // Année affichée dans le Tracker et l'Humeur (ouvre sur l'année en cours, 2026 au minimum).
+        window.trackerYear = Math.max(2026, new Date().getFullYear());
+
+        // Une habitude supprimée garde l'année de suppression (absente = 2026, anciennes données).
+        function habitDeletedYear(h) { return h.deletedFrom ? (h.deletedFrom.year || 2026) : null; }
+        function isHabitHiddenInMonth(h, year, month) {
+            if (!h.deletedFrom) return false;
+            const y = habitDeletedYear(h);
+            return y < year || (y === year && month > h.deletedFrom.month);
+        }
+        function isHabitArchivedOnDay(h, year, month, day) {
+            return !!h.deletedFrom && habitDeletedYear(h) === year && month === h.deletedFrom.month && day >= h.deletedFrom.day;
+        }
+
+        function populateYearSelect() {
+            const select = document.getElementById('habit-year-select');
+            if (!select) return;
+            const maxYear = Math.max(new Date().getFullYear(), window.trackerYear) + 1;
+            let html = '';
+            for (let y = 2026; y <= maxYear; y++) html += `<option value="${y}">${y}</option>`;
+            if (select.innerHTML !== html) select.innerHTML = html;
+            select.value = String(window.trackerYear);
+        }
+
+        function changeYear(value) {
+            window.trackerYear = parseInt(value);
+            const totalDays = getDaysInMonth(parseInt(document.getElementById('habit-month-select').value), window.trackerYear);
+            if (selectedMobileDay > totalDays) selectedMobileDay = totalDays;
+            renderHabits();
+            if (typeof renderMoodTracker === 'function') renderMoodTracker();
+        }
+
         let selectedMobileDay = new Date().getDate();
 
         function switchTab(tabId) {
@@ -3550,7 +3587,7 @@
 
         function changeMonth() {
             const monthIndex = parseInt(document.getElementById('habit-month-select').value);
-            const totalDays = getDaysInMonth(monthIndex, 2026);
+            const totalDays = getDaysInMonth(monthIndex, window.trackerYear);
             if (selectedMobileDay > totalDays) selectedMobileDay = totalDays;
             renderHabits();
         }
@@ -3558,10 +3595,14 @@
         function navigateMonth(delta) {
             const select = document.getElementById('habit-month-select');
             let monthIndex = parseInt(select.value) + delta;
-            if (monthIndex < 0) monthIndex = 11;
-            if (monthIndex > 11) monthIndex = 0;
+            let year = window.trackerYear;
+            if (monthIndex < 0) { monthIndex = 11; year--; }
+            if (monthIndex > 11) { monthIndex = 0; year++; }
+            if (year < 2026 || year > new Date().getFullYear() + 1) return;
+            window.trackerYear = year;
             select.value = monthIndex.toString();
             changeMonth();
+            if (typeof renderMoodTracker === 'function') renderMoodTracker();
         }
 
         // Sur téléphone, les jours vont par paires fixes (1-2, 3-4…), d'un mois à l'autre.
@@ -3573,14 +3614,24 @@
             const select = document.getElementById('habit-month-select');
             let month = parseInt(select.value);
             let day = getMobilePairStart() + delta * 2;
-            if (day > getDaysInMonth(month, 2026)) {
-                if (month === 11) return;
-                month++;
+            if (day > getDaysInMonth(month, window.trackerYear)) {
+                if (month === 11) {
+                    if (window.trackerYear + 1 > new Date().getFullYear() + 1) return;
+                    window.trackerYear++;
+                    month = 0;
+                } else {
+                    month++;
+                }
                 day = 1;
             } else if (day < 1) {
-                if (month === 0) return;
-                month--;
-                day = getDaysInMonth(month, 2026);
+                if (month === 0) {
+                    if (window.trackerYear - 1 < 2026) return;
+                    window.trackerYear--;
+                    month = 11;
+                } else {
+                    month--;
+                }
+                day = getDaysInMonth(month, window.trackerYear);
             }
             select.value = month.toString();
             selectedMobileDay = day;
@@ -3588,8 +3639,9 @@
         }
 
         function renderHabits() {
+            populateYearSelect();
             const monthIndex = parseInt(document.getElementById('habit-month-select').value);
-            const totalDays = getDaysInMonth(monthIndex, 2026);
+            const totalDays = getDaysInMonth(monthIndex, window.trackerYear);
             const container = document.getElementById('habits-by-category-container');
             container.innerHTML = '';
             updateHabitRestTodayBox();
@@ -3613,7 +3665,7 @@
                 // Une habitude archivée (supprimée) disparaît complètement à partir du mois
                 // suivant celui où elle a été supprimée ; elle reste visible (avec son
                 // historique) sur les mois antérieurs ou égaux à celui de la suppression.
-                const catHabits = habits.filter(h => h.category === cat && !(h.deletedFrom && monthIndex > h.deletedFrom.month));
+                const catHabits = habits.filter(h => h.category === cat && !isHabitHiddenInMonth(h, window.trackerYear, monthIndex));
                 if (catHabits.length === 0) return;
 
                 const blockColor = pastelColors[catIdx % pastelColors.length];
@@ -3635,17 +3687,17 @@
                                 `;
 
                                 for (let d = 1; d <= totalDays; d++) {
-                                    const checkDate = new Date(2026, monthIndex, d);
+                                    const checkDate = new Date(window.trackerYear, monthIndex, d);
                                     const isWeekend = checkDate.getDay() === 0 || checkDate.getDay() === 6;
-                                    const isToday = (realYear === 2026 && monthIndex === realMonth && d === realDay);
+                                    const isToday = (realYear === window.trackerYear && monthIndex === realMonth && d === realDay);
                                     const highlightClass = isToday ? 'bg-indigo-600 text-white rounded-full p-0.5 inline-block w-5 h-5 text-center leading-4 shadow-sm' : '';
                                     const weekendClass = isWeekend ? 'bg-slate-100' : '';
                                     const isMobileVisible = (d === getMobilePairStart() || d === getMobilePairStart() + 1) ? 'mobile-visible' : '';
 
-                                    const isRestHeader = !!(window.habitRestDays && window.habitRestDays[`2026-${monthIndex}-${d}`]);
+                                    const isRestHeader = !!(window.habitRestDays && window.habitRestDays[`${window.trackerYear}-${monthIndex}-${d}`]);
                                     const restHeaderClass = isRestHeader ? 'bg-amber-100 text-amber-700' : weekendClass;
                                     const restHeaderTitle = isRestHeader ? 'Jour de pause — clique pour le réactiver' : 'Clique pour mettre ce jour en pause (vacances, repos)';
-                                    catHtml += `<th class="day-header py-2 ${restHeaderClass} mobile-day-col ${isMobileVisible} cursor-pointer hover:bg-amber-50" onclick="toggleHabitRestDay('2026-${monthIndex}-${d}')" title="${restHeaderTitle}"><span class="${highlightClass}">${d}</span></th>`;
+                                    catHtml += `<th class="day-header py-2 ${restHeaderClass} mobile-day-col ${isMobileVisible} cursor-pointer hover:bg-amber-50" onclick="toggleHabitRestDay('${window.trackerYear}-${monthIndex}-${d}')" title="${restHeaderTitle}"><span class="${highlightClass}">${d}</span></th>`;
                                 }
 
                 catHtml += `
@@ -3665,10 +3717,10 @@
                     const sonHabit = isSonHabit(habit);
 
                     for (let d = 1; d <= totalDays; d++) {
-                        const key = `2026-${monthIndex}-${d}`;
-                        const checkDate = new Date(2026, monthIndex, d);
+                        const key = `${window.trackerYear}-${monthIndex}-${d}`;
+                        const checkDate = new Date(window.trackerYear, monthIndex, d);
                         const isLinkedDisabledDay = sonHabit ? !isSonDay(checkDate) : false;
-                        const isArchivedDay = !!(habit.deletedFrom && monthIndex === habit.deletedFrom.month && d >= habit.deletedFrom.day);
+                        const isArchivedDay = isHabitArchivedOnDay(habit, window.trackerYear, monthIndex, d);
                         const isRestDay = !!(window.habitRestDays && window.habitRestDays[key]);
                         const isDisabledDay = isArchivedDay || isLinkedDisabledDay || isRestDay;
                         const isDone = habit.history[key] === true;
@@ -3691,7 +3743,7 @@
                             const disabledTitle = isRestDay
                                 ? 'Jour de pause'
                                 : isArchivedDay
-                                ? `Habitude supprimée le ${habit.deletedFrom.day}/${habit.deletedFrom.month + 1}/2026`
+                                ? `Habitude supprimée le ${habit.deletedFrom.day}/${habit.deletedFrom.month + 1}/${habitDeletedYear(habit)}`
                                 : `Pas avec mon fils ce jour-là`;
                             daysHtml += `
                                 <td class="day-cell py-3 ${isRestDay ? 'bg-amber-50' : 'bg-slate-50'} mobile-day-col ${isMobileVisible}" title="${disabledTitle}">
@@ -3717,12 +3769,12 @@
                     const archivedBadgeDay = habit.deletedFrom ? (habit.deletedFrom.displayDay ?? habit.deletedFrom.day) : null;
                     const archivedBadgeMonth = habit.deletedFrom ? (habit.deletedFrom.displayMonth ?? habit.deletedFrom.month) : null;
                     const archivedBadge = (habit.deletedFrom && habit.deletedFrom.day !== 32)
-                        ? `<span class="ml-1 text-[10px]" title="Supprimée le ${archivedBadgeDay}/${archivedBadgeMonth + 1}/2026 — historique conservé">🗄️</span>`
+                        ? `<span class="ml-1 text-[10px]" title="Supprimée le ${archivedBadgeDay}/${archivedBadgeMonth + 1}/${habitDeletedYear(habit)} — historique conservé">🗄️</span>`
                         : '';
                     // Tant qu'on est dans le mois où l'habitude a été archivée (suppression après
                     // le 5 du mois : cases grisées sur le reste du mois), on propose un bouton pour
                     // la supprimer complètement de ce mois aussi, sans attendre le mois suivant.
-                    const isArchivedThisMonth = habit.deletedFrom && monthIndex === habit.deletedFrom.month;
+                    const isArchivedThisMonth = habit.deletedFrom && monthIndex === habit.deletedFrom.month && habitDeletedYear(habit) === window.trackerYear;
                     const deleteButtonHtml = !habit.deletedFrom
                         ? `
                             <button onclick="deleteHabit(${habit.id})" class="text-slate-300 hover:text-rose-500 p-0.5 rounded-lg transition-colors" title="Supprimer">
@@ -3766,9 +3818,9 @@
                 `;
                 for (let d = 1; d <= totalDays; d++) {
                     let catColumnTotal = 0;
-                    const restKey = `2026-${monthIndex}-${d}`;
+                    const restKey = `${window.trackerYear}-${monthIndex}-${d}`;
                     if (!(window.habitRestDays && window.habitRestDays[restKey])) catHabits.forEach(h => { if(h.history[restKey] === true) catColumnTotal++; });
-                    const checkDate = new Date(2026, monthIndex, d);
+                    const checkDate = new Date(window.trackerYear, monthIndex, d);
                     const isWeekend = checkDate.getDay() === 0 || checkDate.getDay() === 6;
                     const weekendClass = isWeekend ? 'bg-slate-200/50' : '';
                     const isMobileVisible = (d === getMobilePairStart() || d === getMobilePairStart() + 1) ? 'mobile-visible' : '';
@@ -3806,7 +3858,7 @@
                         // "undefined" (ce que Firestore refuse à la sauvegarde).
                         const sameCatIndices = habits
                             .map((h, i) => ({ h, i }))
-                            .filter(o => o.h.category === cat && !(o.h.deletedFrom && monthIndex > o.h.deletedFrom.month))
+                            .filter(o => o.h.category === cat && !isHabitHiddenInMonth(o.h, window.trackerYear, monthIndex))
                             .map(o => o.i);
                         const newCatHabits = newIds.map(id => habits.find(h => h.id === id));
                         sameCatIndices.forEach((globalIdx, k) => { habits[globalIdx] = newCatHabits[k]; });
@@ -3953,7 +4005,7 @@
             const rows = MOOD_AREAS.map(a => {
                 const levels = [];
                 for (let d = 1; d <= totalDays; d++) {
-                    const level = getAreaLevel(`2026-${monthIndex}-${d}`, a.key);
+                    const level = getAreaLevel(`${window.trackerYear}-${monthIndex}-${d}`, a.key);
                     if (level) levels.push(level);
                 }
                 const month = levels.length ? `${getMoodEmoji(Math.round(levels.reduce((x, y) => x + y, 0) / levels.length))} (${levels.length} j)` : '–';
@@ -4079,14 +4131,14 @@
             if (!block || !monthSelect) return;
 
             const monthIndex = parseInt(monthSelect.value);
-            const totalDays = getDaysInMonth(monthIndex, 2026);
+            const totalDays = getDaysInMonth(monthIndex, window.trackerYear);
 
             const realToday = new Date();
             const realDay = realToday.getDate();
             const realMonth = realToday.getMonth();
             const realYear = realToday.getFullYear();
 
-            const firstOfMonth = new Date(2026, monthIndex, 1);
+            const firstOfMonth = new Date(window.trackerYear, monthIndex, 1);
             const firstDow = firstOfMonth.getDay(); // 0 = dimanche
             const leadingBlanks = firstDow === 0 ? 6 : firstDow - 1;
             const cellsSoFar = leadingBlanks + totalDays;
@@ -4113,12 +4165,12 @@
             }
 
             for (let d = 1; d <= totalDays; d++) {
-                const key = `2026-${monthIndex}-${d}`;
+                const key = `${window.trackerYear}-${monthIndex}-${d}`;
                 const level = window.moodHistory[key] || 0;
                 const emoji = getMoodEmoji(level);
                 if (level) { sumLevels += level; countLevels++; }
 
-                const isToday = (realYear === 2026 && monthIndex === realMonth && d === realDay);
+                const isToday = (realYear === window.trackerYear && monthIndex === realMonth && d === realDay);
                 const todayRing = isToday ? 'ring-2 ring-indigo-400' : '';
                 const colorClasses = getMoodColorClasses(level);
                 const comment = window.moodComments[key] || '';
@@ -4174,14 +4226,14 @@
             const monthSelect = document.getElementById('habit-month-select');
             if (!monthSelect) return;
             const monthIndex = parseInt(monthSelect.value);
-            const totalDays = getDaysInMonth(monthIndex, 2026);
+            const totalDays = getDaysInMonth(monthIndex, window.trackerYear);
 
             const realToday = new Date();
-            const isCurrentMonth = (realToday.getFullYear() === 2026 && realToday.getMonth() === monthIndex);
+            const isCurrentMonth = (realToday.getFullYear() === window.trackerYear && realToday.getMonth() === monthIndex);
 
             let lastDataDay = 0;
             for (let d = 1; d <= totalDays; d++) {
-                if (window.moodHistory[`2026-${monthIndex}-${d}`] || window.moodAreas[`2026-${monthIndex}-${d}`]) lastDataDay = d;
+                if (window.moodHistory[`${window.trackerYear}-${monthIndex}-${d}`] || window.moodAreas[`${window.trackerYear}-${monthIndex}-${d}`]) lastDataDay = d;
             }
             let lastDay = lastDataDay > 0 ? lastDataDay : (isCurrentMonth ? realToday.getDate() : 1);
             lastDay = Math.min(lastDay, totalDays);
@@ -4199,7 +4251,7 @@
             const dataPoints = [];
             for (let d = 1; d <= lastDay; d++) {
                 labels.push(String(d));
-                dataPoints.push(window.moodHistory[`2026-${monthIndex}-${d}`] || null);
+                dataPoints.push(window.moodHistory[`${window.trackerYear}-${monthIndex}-${d}`] || null);
             }
 
             moodChartInstance = new Chart(canvas.getContext('2d'), {
@@ -4219,7 +4271,7 @@
                         fill: true
                     }, ...MOOD_AREAS.map(a => ({
                         label: a.label,
-                        data: labels.map(d => getAreaLevel(`2026-${monthIndex}-${d}`, a.key) || null),
+                        data: labels.map(d => getAreaLevel(`${window.trackerYear}-${monthIndex}-${d}`, a.key) || null),
                         borderColor: a.color,
                         backgroundColor: a.color,
                         borderWidth: 1.5,
@@ -4348,11 +4400,12 @@
 
             const hasEarlierHistory = Object.keys(habit.history || {}).some(k => {
                 const parts = k.split('-');
-                return parseInt(parts[1]) < month && habit.history[k] !== undefined;
+                const keyYear = parseInt(parts[0]);
+                return (keyYear < window.trackerYear || (keyYear === window.trackerYear && parseInt(parts[1]) < month)) && habit.history[k] !== undefined;
             });
 
             if (hasEarlierHistory) {
-                habit.deletedFrom = { month: month - 1, day: 32 };
+                habit.deletedFrom = { year: window.trackerYear, month: month - 1, day: 32 };
             } else {
                 habits = habits.filter(h => h.id !== id);
             }
@@ -4370,7 +4423,7 @@
 
             const originalMonth = habit.deletedFrom.displayMonth ?? habit.deletedFrom.month;
             const originalDay = habit.deletedFrom.displayDay ?? habit.deletedFrom.day;
-            habit.deletedFrom = { month: habit.deletedFrom.month - 1, day: 32, displayMonth: originalMonth, displayDay: originalDay };
+            habit.deletedFrom = { year: habitDeletedYear(habit), month: habit.deletedFrom.month - 1, day: 32, displayMonth: originalMonth, displayDay: originalDay };
 
             saveData();
             renderHabits();
@@ -5277,7 +5330,7 @@
             // Habitudes cochées aujourd'hui (mêmes règles que le tableau des habitudes)
             const isRestDay = !!(window.habitRestDays && window.habitRestDays[habitKey]);
             const todayHabits = (window.habits || []).filter(h => {
-                const archived = !!(h.deletedFrom && now.getMonth() === h.deletedFrom.month && now.getDate() >= h.deletedFrom.day);
+                const archived = isHabitHiddenInMonth(h, now.getFullYear(), now.getMonth()) || isHabitArchivedOnDay(h, now.getFullYear(), now.getMonth(), now.getDate());
                 const sonOff = isSonHabit(h) && !isSonDay(now);
                 return !archived && !sonOff && h.history[habitKey] !== 'na';
             });
@@ -6241,6 +6294,46 @@
             }
         }
 
+        // --- PLAN PAR ANNÉE ---
+        // Chaque objectif porte son année (absente = 2026, anciennes données). Le plan affiché
+        // s'ouvre sur l'année en cours ; les autres années restent consultables avec le sélecteur.
+        window.planYear = Math.max(2026, new Date().getFullYear());
+        function planGoalYear(g) { return g.year || 2026; }
+        function getPlanGoalsForYear() { return planGoals.filter(g => planGoalYear(g) === window.planYear); }
+
+        function populatePlanYearSelect() {
+            const select = document.getElementById('plan-year-select');
+            if (!select) return;
+            const maxYear = Math.max(new Date().getFullYear(), window.planYear) + 1;
+            let html = '';
+            for (let y = 2026; y <= maxYear; y++) html += `<option value="${y}">${y}</option>`;
+            if (select.innerHTML !== html) select.innerHTML = html;
+            select.value = String(window.planYear);
+            const tabBtn = document.getElementById('btn-subtab-plan-2026');
+            if (tabBtn) tabBtn.innerText = `📅 ${window.planYear}`;
+            const reportBtn = document.getElementById('plan-report-btn');
+            if (reportBtn) {
+                reportBtn.classList.toggle('hidden', window.planYear <= 2026);
+                reportBtn.innerText = `↪ Reporter les objectifs non terminés de ${window.planYear - 1}`;
+            }
+        }
+
+        function changePlanYear(value) {
+            window.planYear = parseInt(value);
+            renderPlanGoals();
+        }
+
+        // Copie dans l'année affichée les objectifs non terminés de l'année précédente.
+        function reportPlanGoalsFromPreviousYear() {
+            const from = window.planYear - 1;
+            const toCopy = planGoals.filter(g => planGoalYear(g) === from && !g.completed);
+            if (!toCopy.length) { alert(`Aucun objectif non terminé en ${from}.`); return; }
+            if (!confirm(`Reporter ${toCopy.length} objectif(s) non terminé(s) de ${from} vers ${window.planYear} ?`)) return;
+            toCopy.forEach((g, i) => planGoals.push({ id: Date.now() + i, text: g.text, category: g.category, month: g.month, completed: false, year: window.planYear }));
+            saveData();
+            renderPlanGoals();
+        }
+
         // --- AFFICHAGE DE LA SECTION PLAN 2026 ---
         const monthsList = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
         // Version courte pour le libellé de période budgétaire (ex: "Août-Sept. 2026"), qui peut
@@ -6270,12 +6363,13 @@
             if (!ganttContainer) return;
             ganttContainer.innerHTML = '';
 
-            if (planGoals.length === 0) {
+            const yearGoals = getPlanGoalsForYear();
+            if (yearGoals.length === 0) {
                 ganttContainer.innerHTML = `<p class="text-xs text-center text-slate-400 py-4">Aucun objectif à afficher sur le rétroplanning.</p>`;
                 return;
             }
 
-            planGoals.forEach(goal => {
+            yearGoals.forEach(goal => {
                 const monthIndex = monthsList.indexOf(goal.month);
                 const colors = getCategoryColor(goal.category);
 
@@ -6314,10 +6408,12 @@
             const catSelect = document.getElementById('new-plan-cat');
             if (catSelect) catSelect.innerHTML = planCategories.map(c => `<option value="${c}">${c}</option>`).join('');
 
+            populatePlanYearSelect();
+            const yearGoals = getPlanGoalsForYear();
             const completionBadge = document.getElementById('plan-completion-badge');
             if (completionBadge) {
-                const totalGoals = planGoals.length;
-                const completedGoals = planGoals.filter(g => g.completed).length;
+                const totalGoals = yearGoals.length;
+                const completedGoals = yearGoals.filter(g => g.completed).length;
                 const percent = totalGoals > 0 ? Math.round((completedGoals / totalGoals) * 100) : 0;
                 completionBadge.innerText = `${percent}% terminé`;
             }
@@ -6326,7 +6422,7 @@
             if(!tbody) return;
             tbody.innerHTML = '';
 
-            planGoals.forEach(goal => {
+            yearGoals.forEach(goal => {
                 const colors = getCategoryColor(goal.category);
                 const rowCompletedClass = goal.completed ? 'bg-slate-100/70 text-slate-400 opacity-60' : 'hover:bg-slate-50/50';
 
@@ -6377,7 +6473,8 @@
                 text: textInput.value.trim(),
                 category: catSelect.value || "TODO",
                 month: monthSelect.value,
-                completed: false
+                completed: false,
+                year: window.planYear
             });
 
             textInput.value = '';
@@ -8350,6 +8447,11 @@
             const validTabs = ['habit-tracker', 'todo', 'agenda', 'sport-nutrition', 'budget'];
             let savedTab = null;
             try { savedTab = localStorage.getItem('lilytracker-active-tab'); } catch (e) {}
+            // Année affichée dans le titre et le pied de page (année en cours, 2026 au minimum).
+            const appYear = Math.max(2026, new Date().getFullYear());
+            const yearLabel = document.getElementById('app-year-label'); if (yearLabel) yearLabel.innerText = appYear;
+            const footerYear = document.getElementById('footer-year'); if (footerYear) footerYear.innerText = appYear;
+            document.title = `Lily Tracker ${appYear}`;
             // Le tableau de bord est la page d'accueil ; "Retour" ramène sur le dernier onglet utilisé.
             window.dashboardPreviousTab = validTabs.includes(savedTab) ? savedTab : 'habit-tracker';
             switchTab('dashboard');
