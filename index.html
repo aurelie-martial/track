@@ -1854,6 +1854,7 @@
                         renderAgenda();
                         renderSport();
                         renderBudget();
+                        if (document.getElementById('dashboard').classList.contains('active')) renderDashboard();
                         refreshBudgetCategoryOptions();
                         maybeRunDailyBackup();
                     } else if (!docSnap.metadata.fromCache) {
@@ -2348,6 +2349,7 @@
                 renderAgenda();
                 renderSport();
                 renderBudget();
+                if (document.getElementById('dashboard').classList.contains('active')) renderDashboard();
                 refreshBudgetCategoryOptions();
 
                 if (typeof window.saveData === 'function') await window.saveData();
@@ -5173,7 +5175,12 @@
         // mois affiché dans l'onglet Budget : même calcul que le "Restant total" de renderBudgetPlan.
         function computeCurrentBudgetRestant() {
             const anchor = getBudgetPeriodAnchor();
+            // Le tableau de bord s'affiche dès l'ouverture, parfois avant l'arrivée des données :
+            // si le plan de la période n'existe pas encore, on le calcule sans le conserver.
+            const planKey = getBudgetPeriodKey(anchor);
+            const planExisted = !!window.budgetPlanByMonth[planKey];
             const plan = getBudgetPlanForMonth(anchor);
+            if (!planExisted) delete window.budgetPlanByMonth[planKey];
             const sum = (section, field) => (plan[section] || []).reduce((t, l) => t + (parseFloat(l[field]) || 0), 0);
             const r = plan.ressources || {};
             const restantAvant = (r.salaire || 0) - (r.decouvert || 0) - sum('fixe', 'prevu') - sum('variable', 'prevu') - sum('epargne', 'prevu');
@@ -8317,7 +8324,9 @@
             const validTabs = ['habit-tracker', 'todo', 'agenda', 'sport-nutrition', 'budget'];
             let savedTab = null;
             try { savedTab = localStorage.getItem('lilytracker-active-tab'); } catch (e) {}
-            switchTab(validTabs.includes(savedTab) ? savedTab : 'habit-tracker');
+            // Le tableau de bord est la page d'accueil ; "Retour" ramène sur le dernier onglet utilisé.
+            window.dashboardPreviousTab = validTabs.includes(savedTab) ? savedTab : 'habit-tracker';
+            switchTab('dashboard');
             const currentRealMonth = new Date().getMonth();
             document.getElementById('habit-month-select').value = currentRealMonth.toString();
 
