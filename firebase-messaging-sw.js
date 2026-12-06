@@ -5,7 +5,7 @@ self.addEventListener('push', event => {
     const data = payload.data || {};
     event.waitUntil(self.registration.showNotification(data.title || 'LilyTracker', {
         body: data.body || '',
-        icon: 'lily-tracker.png',
+        icon: 'lily-tracker-violet.png',
         tag: 'menu-du-jour'
     }));
 });
