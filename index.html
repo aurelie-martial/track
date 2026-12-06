@@ -2620,6 +2620,42 @@
 
         // Une habitude supprimée garde l'année de suppression (absente = 2026, anciennes données).
         function habitDeletedYear(h) { return h.deletedFrom ? (h.deletedFrom.year || 2026) : null; }
+        // --- GROUPE SPORT : réussite par jour et par semaine ---
+        // Jour réussi = au moins une séance cochée ce jour-là.
+        // Semaine réussie (lundi → dimanche) = au moins SPORT_WEEK_TARGET séances cochées en tout.
+        const SPORT_WEEK_TARGET = 4;
+        function isSportGroupCategory(cat) { return /^\s*sport\s*$/i.test(String(cat || '')); }
+        function renderSportGroupWeeks(catHabits, year, monthIndex) {
+            const today = new Date(); today.setHours(0, 0, 0, 0);
+            const first = new Date(year, monthIndex, 1);
+            const last = new Date(year, monthIndex + 1, 0);
+            const start = new Date(first);
+            start.setDate(first.getDate() - ((first.getDay() + 6) % 7)); // lundi de la 1re semaine
+            let chips = '';
+            let okWeeks = 0, doneWeeks = 0;
+            for (let ws = new Date(start); ws <= last; ws.setDate(ws.getDate() + 7)) {
+                let sessions = 0;
+                for (let i = 0; i < 7; i++) {
+                    const day = new Date(ws); day.setDate(ws.getDate() + i);
+                    const k = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`;
+                    if (window.habitRestDays && window.habitRestDays[k]) continue;
+                    catHabits.forEach(h => { if (h.history[k] === true) sessions++; });
+                }
+                const we = new Date(ws); we.setDate(ws.getDate() + 6);
+                const ok = sessions >= SPORT_WEEK_TARGET;
+                const over = we < today;
+                if (ok) okWeeks++;
+                if (ok || over) doneWeeks++;
+                const cls = ok ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                    : (over ? 'bg-rose-50 text-rose-500 border-rose-200' : 'bg-slate-50 text-slate-500 border-slate-200');
+                chips += `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${cls}" title="Semaine du ${ws.getDate()}/${ws.getMonth() + 1}">${ws.getDate()}/${ws.getMonth() + 1} · ${sessions}/${SPORT_WEEK_TARGET}${ok ? ' ✓' : ''}</span>`;
+            }
+            return `<div class="px-4 pb-3 pt-3 border-t border-slate-100">
+                <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wide mb-2">Semaines (objectif ${SPORT_WEEK_TARGET} séances) — ${okWeeks} réussie(s)</div>
+                <div class="flex flex-wrap gap-1.5">${chips}</div>
+            </div>`;
+        }
+
         function isHabitHiddenInMonth(h, year, month) {
             if (!h.deletedFrom) return false;
             const y = habitDeletedYear(h);
@@ -3848,7 +3884,21 @@
                     catHtml += `<td class="day-cell py-2 font-bold text-slate-600 ${weekendClass} mobile-day-col ${isMobileVisible}">${catColumnTotal}</td>`;
                 }
                 const catEscaped = cat.replace(/'/g, "\\'");
-                catHtml += `<td colspan="2"></td></tr></tfoot></table></div>
+                const sportGroup = isSportGroupCategory(cat);
+                catHtml += `<td colspan="2"></td></tr>`;
+                if (sportGroup) {
+                    // Groupe Sport : une journée est réussie dès qu'une séance est cochée.
+                    catHtml += `<tr class="bg-emerald-50/60"><td class="py-2 text-xs font-bold text-emerald-700 uppercase tracking-wide">Jour réussi</td>`;
+                    for (let d = 1; d <= totalDays; d++) {
+                        const k = `${window.trackerYear}-${monthIndex}-${d}`;
+                        const ok = !(window.habitRestDays && window.habitRestDays[k]) && catHabits.some(h => h.history[k] === true);
+                        const isMobileVisible = (d === getMobilePairStart() || d === getMobilePairStart() + 1) ? 'mobile-visible' : '';
+                        catHtml += `<td class="day-cell py-2 text-emerald-600 font-bold mobile-day-col ${isMobileVisible}">${ok ? '✓' : ''}</td>`;
+                    }
+                    catHtml += `<td colspan="2"></td></tr>`;
+                }
+                catHtml += `</tfoot></table></div>
+                        ${sportGroup ? renderSportGroupWeeks(catHabits, window.trackerYear, monthIndex) : ''}
                         <div class="px-4 pb-4 pt-1 flex gap-2 items-center border-t border-slate-100">
                             <input type="text" id="quick-add-habit-${catIdx}" placeholder="Ajouter une habitude dans ${cat}..." onkeydown="if(event.key === 'Enter') quickAddHabit(${catIdx}, '${catEscaped}')" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all">
                             <button onclick="quickAddHabit(${catIdx}, '${catEscaped}')" class="shrink-0 bg-emerald-400 hover:bg-emerald-500 text-white font-medium px-3 py-2 rounded-xl shadow-xs transition-colors text-xs flex items-center gap-1">
@@ -5398,18 +5448,41 @@
                 const sonOff = isSonHabit(h) && !isSonDay(now);
                 return !archived && !sonOff && h.history[habitKey] !== 'na';
             });
-            const doneHabits = todayHabits.filter(h => h.history[habitKey] === true);
-            const todoHabits = todayHabits.filter(h => h.history[habitKey] !== true);
+            // Groupe Sport : les séances forment UNE seule ligne (réussie dès qu'une séance est
+            // cochée) et on affiche l'avancement de la semaine (objectif SPORT_WEEK_TARGET séances).
+            const sportToday = todayHabits.filter(h => isSportGroupCategory(h.category));
+            const otherToday = todayHabits.filter(h => !isSportGroupCategory(h.category));
+            const sportDoneToday = sportToday.some(h => h.history[habitKey] === true);
+            let sportWeekSessions = 0;
+            {
+                const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+                for (let i = 0; i < 7; i++) {
+                    const day = new Date(monday); day.setDate(monday.getDate() + i);
+                    const k = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`;
+                    if (window.habitRestDays && window.habitRestDays[k]) continue;
+                    (window.habits || []).filter(h => isSportGroupCategory(h.category)).forEach(h => { if (h.history[k] === true) sportWeekSessions++; });
+                }
+            }
+            const doneList = otherToday.filter(h => h.history[habitKey] === true);
+            const todoList = otherToday.filter(h => h.history[habitKey] !== true);
+            const totalCount = otherToday.length + (sportToday.length ? 1 : 0);
+            const doneCount = doneList.length + (sportToday.length && sportDoneToday ? 1 : 0);
+            const todoNames = todoList.map(h => esc(h.title));
+            if (sportToday.length && !sportDoneToday) todoNames.push('Sport');
             let habitsContent;
             if (isRestDay) {
                 habitsContent = `<div class="text-sm text-amber-600 font-semibold">🌿 Journée tranquille</div>`;
-            } else if (!todayHabits.length) {
+            } else if (!totalCount) {
                 habitsContent = `<div class="text-sm text-slate-300">Aucune habitude aujourd'hui</div>`;
             } else {
-                habitsContent = `<div class="text-2xl font-extrabold text-slate-800">${doneHabits.length}<span class="text-sm font-semibold text-slate-400"> / ${todayHabits.length} cochées</span></div>` +
-                    (todoHabits.length
-                        ? `<div class="text-xs text-slate-500 mt-1.5">À faire : ${todoHabits.map(h => esc(h.title)).join(' · ')}</div>`
-                        : `<div class="text-xs font-semibold text-emerald-600 mt-1.5">🎉 Tout est coché !</div>`);
+                habitsContent = `<div class="text-2xl font-extrabold text-slate-800">${doneCount}<span class="text-sm font-semibold text-slate-400"> / ${totalCount} cochées</span></div>` +
+                    (todoNames.length
+                        ? `<div class="text-xs text-slate-500 mt-1.5">À faire : ${todoNames.join(' · ')}</div>`
+                        : `<div class="text-xs font-semibold text-emerald-600 mt-1.5">🎉 Tout est coché !</div>`) +
+                    (sportToday.length
+                        ? `<div class="text-[11px] mt-1.5 font-semibold ${sportWeekSessions >= SPORT_WEEK_TARGET ? 'text-emerald-600' : 'text-slate-400'}">💪 Sport cette semaine : ${sportWeekSessions}/${SPORT_WEEK_TARGET}${sportWeekSessions >= SPORT_WEEK_TARGET ? ' ✓' : ''}</div>`
+                        : '');
             }
             const habitsHtml = card('🌱 Habitudes du jour', 'text-emerald-600', habitsContent, 'habits');
 
