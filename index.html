@@ -7979,12 +7979,17 @@
             return (window.budgetPlan && window.budgetPlan.fixe) || [];
         }
 
-        function guessBudgetCsvFixeLine(e) {
+        // Charge fixe correspondante : d'abord par le libellé, sinon par le montant (même montant
+        // que le « prévu » d'une ligne fixe, à 1 centime près ; si plusieurs lignes ont ce montant,
+        // on garde la première non encore utilisée par une autre ligne de l'aperçu).
+        function guessBudgetCsvFixeLine(e, usedIds) {
             const lab = csvNorm(e.label);
             const lines = budgetCsvFixeLines();
             const byLabel = lines.find(l => csvNorm(l.label).length >= 3 && lab.includes(csvNorm(l.label)));
             if (byLabel) return byLabel;
-            return lines.find(l => Math.abs((parseFloat(l.prevu) || 0) - e.amount) < 0.005 && csvNorm(l.label).length >= 3 && (lab.includes(csvNorm(l.label).split(' ')[0]))) || null;
+            const byAmount = lines.filter(l => Math.abs((parseFloat(l.prevu) || 0) - e.amount) < 0.011 && (parseFloat(l.prevu) || 0) > 0);
+            if (!byAmount.length) return null;
+            return byAmount.find(l => !(usedIds && usedIds.has(l.id))) || byAmount[0];
         }
 
         function openBudgetCsvModal() {
@@ -7993,11 +7998,13 @@
             const cats = [...(window.budgetCategories.depense || [])].sort((a, b) => a.localeCompare(b, 'fr'));
             const defaultCat = cats.includes('Autre') ? 'Autre' : (cats[0] || '');
             pending.news = []; pending.dupCount = 0;
+            const usedFixe = new Set();
             pending.expenses.forEach(e => {
                 if (findExistingBudgetTx(e)) { pending.dupCount++; return; }
                 let category = guessBudgetCsvCategory(e), fixeLineId = null;
-                const fx = guessBudgetCsvFixeLine(e);
-                if (!category && fx) { category = 'Fixe'; fixeLineId = fx.id; }
+                const csvCatKnown = e.csvCategory && category;
+                const fx = guessBudgetCsvFixeLine(e, usedFixe);
+                if (fx && !csvCatKnown) { category = 'Fixe'; fixeLineId = fx.id; usedFixe.add(fx.id); }
                 pending.news.push({ e, category: category || defaultCat, fixeLineId });
             });
             let modal = document.getElementById('budget-csv-modal');
@@ -8031,6 +8038,7 @@
                                 </select>
                                 <button onclick="applyBudgetCsvBulk()" class="px-3 py-2 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 shrink-0">Appliquer à toutes</button>
                             </div>
+                            <button onclick="detectBudgetCsvFixe()" class="w-full px-3 py-2 rounded-lg text-xs font-bold bg-amber-50 text-amber-700 hover:bg-amber-100">🔎 Repérer les charges fixes (libellé ou montant identique)</button>
                         </div>
                         <div id="budget-csv-rows" class="max-h-[42vh] overflow-y-auto -mx-1 px-1 divide-y divide-slate-100"></div>
                         <label class="flex items-start gap-2 text-xs text-slate-600"><input type="checkbox" id="budget-csv-update" checked class="mt-0.5"> Mettre à jour les lignes déjà présentes (catégorie reconnue dans le CSV ou d'après le libellé)</label>
@@ -8105,6 +8113,22 @@
             renderBudgetCsvRows();
         }
 
+        // Repasse toutes les lignes en revue : celles qui correspondent à une charge fixe du plan
+        // (libellé ou montant identique au « prévu ») passent en « Fixe » rattachées à cette ligne.
+        function detectBudgetCsvFixe() {
+            const pending = window.budgetCsvPending;
+            if (!pending) return;
+            const used = new Set();
+            let found = 0;
+            pending.news.forEach(n => {
+                if (n.category === '__skip__') return;
+                const fx = guessBudgetCsvFixeLine(n.e, used);
+                if (fx) { n.category = 'Fixe'; n.fixeLineId = fx.id; used.add(fx.id); found++; }
+            });
+            renderBudgetCsvRows();
+            alert(found ? `${found} ligne${found > 1 ? 's' : ''} rattachée${found > 1 ? 's' : ''} à une charge fixe.` : "Aucune ligne ne correspond à une charge fixe du plan (libellé ou montant).");
+        }
+
         function closeBudgetCsvModal() {
             const modal = document.getElementById('budget-csv-modal');
             if (modal) modal.classList.add('hidden');
@@ -8112,6 +8136,11 @@
         }
 
         function confirmBudgetCsvImport() {
+            try { confirmBudgetCsvImportInner(); }
+            catch (err) { alert("L'import a rencontré un problème : " + (err && err.message ? err.message : err)); }
+        }
+
+        function confirmBudgetCsvImportInner() {
             const pending = window.budgetCsvPending;
             if (!pending) return;
             const updateExisting = !!(document.getElementById('budget-csv-update') || {}).checked;
