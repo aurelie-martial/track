@@ -960,7 +960,7 @@
                             <button onclick="document.getElementById('budget-csv-input').click()" class="bg-white hover:bg-slate-50 text-indigo-600 border border-indigo-200 font-medium py-1.5 px-3 rounded-xl shadow-xs transition-colors text-xs flex items-center justify-center gap-1.5" title="Importer un relevé bancaire (Excel ou CSV)">
                                 📥 Importer Excel / CSV
                             </button>
- <button onclick="deleteAllBudgetTransactions()" class="bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-medium py-1.5 px-3 rounded-xl shadow-xs transition-colors text-xs flex items-center justify-center gap-1.5" title="Supprimer toutes les transactions">
+ <button onclick="deleteAllBudgetTransactions()" class="bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-medium py-1.5 px-3 rounded-xl shadow-xs transition-colors text-xs flex items-center justify-center gap-1.5" title="Supprimer les transactions du mois affiché">
                                 🗑 Supprimer tout
                             </button>
                             <input type="file" id="budget-csv-input" accept=".xlsx,.xls,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="hidden" onchange="handleBudgetCsvFile(this)">
@@ -8191,15 +8191,23 @@
             alert(`Import terminé : ${added} ajoutée${added > 1 ? 's' : ''}, ${updated} mise${updated > 1 ? 's' : ''} à jour, ${dupSkipped} déjà présente${dupSkipped > 1 ? 's' : ''}${skippedByUser ? `, ${skippedByUser} non importée${skippedByUser > 1 ? 's' : ''}` : ''}.` + (fixeNoLine ? `\n${fixeNoLine} ligne${fixeNoLine > 1 ? 's' : ''} « Fixe » sans charge fixe choisie : elle${fixeNoLine > 1 ? 's' : ''} n'est pas rattachée${fixeNoLine > 1 ? 's' : ''} à une ligne du plan.` : ''));
         }
 
-        // Supprime TOUTES les transactions (tous les mois), par exemple après un mauvais import.
-        // Garde-fou : il faut taper SUPPRIMER pour confirmer, l'action est irréversible.
+        // Supprime les transactions du mois affiché (période budgétaire en cours de consultation),
+        // par exemple après un mauvais import. Les lignes à la date illisible (« Invalid Date »),
+        // qui n'apparaissent dans aucun mois, sont retirées en même temps. Irréversible.
         function deleteAllBudgetTransactions() {
-            const count = window.budgetTransactions.length;
-            if (!count) { alert("Il n'y a aucune transaction à supprimer."); return; }
-            const answer = prompt(`Supprimer définitivement les ${count} transactions de TOUS les mois ?\nCette action est irréversible.\n\nTape SUPPRIMER pour confirmer.`);
-            if (!answer || answer.trim().toUpperCase() !== 'SUPPRIMER') return;
-            window.budgetTransactions.forEach(t => applyTransactionToVariableReel(t.category, t.amount, -1));
-            window.budgetTransactions = [];
+            const monthDate = getBudgetMonthDate();
+            const isBad = t => !/^\d{4}-\d{2}-\d{2}$/.test(t.date || '') || isNaN(new Date(t.date));
+            const toDelete = window.budgetTransactions.filter(t => isBad(t) || isDateInBudgetPeriod(t.date, monthDate));
+            if (!toDelete.length) { alert("Il n'y a aucune transaction à supprimer ce mois-ci."); return; }
+            const badCount = toDelete.filter(isBad).length;
+            const range = getBudgetPeriodRange(monthDate);
+            const fmt = iso => iso.split('-').reverse().join('/');
+            const msg = `Supprimer définitivement les ${toDelete.length} transactions du mois affiché (du ${fmt(range.startISO)} au ${fmt(new Date(new Date(range.endISO).getTime() - 86400000).toISOString().slice(0, 10))})`
+                + (badCount ? `, dont ${badCount} à la date illisible` : '') + ` ?\nCette action est irréversible.`;
+            if (!confirm(msg)) return;
+            const ids = new Set(toDelete.map(t => t.id));
+            toDelete.forEach(t => applyTransactionToVariableReel(t.category, t.amount, -1));
+            window.budgetTransactions = window.budgetTransactions.filter(t => !ids.has(t.id));
             saveData();
             renderBudget();
         }
