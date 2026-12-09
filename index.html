@@ -957,10 +957,10 @@
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
                                 Ajouter une transaction
                             </button>
-                            <button onclick="document.getElementById('budget-csv-input').click()" class="bg-white hover:bg-slate-50 text-indigo-600 border border-indigo-200 font-medium py-1.5 px-3 rounded-xl shadow-xs transition-colors text-xs flex items-center justify-center gap-1.5" title="Importer un relevé bancaire au format CSV">
-                                📥 Importer un CSV
+                            <button onclick="document.getElementById('budget-csv-input').click()" class="bg-white hover:bg-slate-50 text-indigo-600 border border-indigo-200 font-medium py-1.5 px-3 rounded-xl shadow-xs transition-colors text-xs flex items-center justify-center gap-1.5" title="Importer un relevé bancaire (Excel ou CSV)">
+                                📥 Importer Excel / CSV
                             </button>
-                            <input type="file" id="budget-csv-input" accept=".csv,.txt,text/csv" class="hidden" onchange="handleBudgetCsvFile(this)">
+                            <input type="file" id="budget-csv-input" accept=".xlsx,.xls,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="hidden" onchange="handleBudgetCsvFile(this)">
                         </div>
                         <!-- Filtre par catégorie : ne restreint que l'affichage de la liste ci-dessous,
                              aucun impact sur les totaux (Restant total, Enveloppe...) calculés ailleurs. -->
@@ -7816,16 +7816,46 @@
             const file = input.files && input.files[0];
             input.value = '';
             if (!file) return;
-            file.arrayBuffer().then(buf => {
-                let text = new TextDecoder('utf-8').decode(buf);
-                if (text.includes('�')) text = new TextDecoder('windows-1252').decode(buf);
-                prepareBudgetCsvImport(text, file.name);
+            const isExcel = /\.xlsx?$/i.test(file.name);
+            file.arrayBuffer().then(async buf => {
+                if (isExcel) {
+                    await loadSheetJs();
+                    const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+                    // 1re feuille qui contient des données
+                    let rows = [];
+                    for (const name of wb.SheetNames) {
+                        rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, dateNF: 'yyyy-mm-dd', defval: '' })
+                            .map(r => r.map(c => String(c == null ? '' : c)))
+                            .filter(r => r.some(c => c.trim() !== ''));
+                        if (rows.length) break;
+                    }
+                    prepareBudgetImportRows(rows, file.name);
+                } else {
+                    let text = new TextDecoder('utf-8').decode(buf);
+                    if (text.includes('�')) text = new TextDecoder('windows-1252').decode(buf);
+                    prepareBudgetCsvImport(text, file.name);
+                }
             }).catch(() => alert("Impossible de lire ce fichier."));
         }
 
+        // Bibliothèque de lecture Excel, chargée seulement au premier import Excel.
+        function loadSheetJs() {
+            if (window.XLSX) return Promise.resolve();
+            return new Promise((resolve, reject) => {
+                const sc = document.createElement('script');
+                sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+                sc.onload = resolve;
+                sc.onerror = () => { alert("Impossible de charger le lecteur Excel (connexion ?). Tu peux aussi enregistrer ton fichier en CSV."); reject(new Error('xlsx')); };
+                document.head.appendChild(sc);
+            });
+        }
+
         function prepareBudgetCsvImport(text, fileName) {
-            const rows = parseCsvText(text);
-            if (rows.length < 1) { alert("Le fichier est vide."); return; }
+            prepareBudgetImportRows(parseCsvText(text), fileName);
+        }
+
+        function prepareBudgetImportRows(rows, fileName) {
+            if (!rows || rows.length < 1) { alert("Le fichier est vide."); return; }
             let header = rows[0].map(csvNorm);
             const hasHeader = !parseCsvDate(rows[0][0]) && !header.some(h => parseCsvDate(h));
             const find = re => header.findIndex(h => re.test(h));
