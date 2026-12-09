@@ -960,6 +960,9 @@
                             <button onclick="document.getElementById('budget-csv-input').click()" class="bg-white hover:bg-slate-50 text-indigo-600 border border-indigo-200 font-medium py-1.5 px-3 rounded-xl shadow-xs transition-colors text-xs flex items-center justify-center gap-1.5" title="Importer un relevé bancaire (Excel ou CSV)">
                                 📥 Importer Excel / CSV
                             </button>
+ <button onclick="deleteAllBudgetTransactions()" class="bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-medium py-1.5 px-3 rounded-xl shadow-xs transition-colors text-xs flex items-center justify-center gap-1.5" title="Supprimer toutes les transactions">
+                                🗑 Supprimer tout
+                            </button>
                             <input type="file" id="budget-csv-input" accept=".xlsx,.xls,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="hidden" onchange="handleBudgetCsvFile(this)">
                         </div>
                         <!-- Filtre par catégorie : ne restreint que l'affichage de la liste ci-dessous,
@@ -7824,8 +7827,16 @@
                     // Toutes les feuilles (intercalaires) du classeur
                     const sheets = wb.SheetNames.map(name => ({
                         name,
-                        rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, dateNF: 'yyyy-mm-dd', defval: '' })
-                            .map(r => r.map(c => String(c == null ? '' : c)))
+                        // raw + cellDates : les dates sont de vraies dates (pas le texte affiché, qui peut
+                        // être au format américain mois/jour et inverser jour et mois).
+                        rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, cellDates: true, defval: '' })
+                            .map(r => r.map(c => {
+                                if (c instanceof Date && !isNaN(c)) {
+                                    const d = new Date(c.getTime() + 12 * 3600 * 1000); // évite le décalage de fuseau
+                                    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+                                }
+                                return String(c == null ? '' : c);
+                            }))
                             .filter(r => r.some(c => c.trim() !== ''))
                     }));
                     prepareBudgetImportSheets(sheets, file.name);
@@ -8178,6 +8189,19 @@
             renderBudget();
             closeBudgetCsvModal();
             alert(`Import terminé : ${added} ajoutée${added > 1 ? 's' : ''}, ${updated} mise${updated > 1 ? 's' : ''} à jour, ${dupSkipped} déjà présente${dupSkipped > 1 ? 's' : ''}${skippedByUser ? `, ${skippedByUser} non importée${skippedByUser > 1 ? 's' : ''}` : ''}.` + (fixeNoLine ? `\n${fixeNoLine} ligne${fixeNoLine > 1 ? 's' : ''} « Fixe » sans charge fixe choisie : elle${fixeNoLine > 1 ? 's' : ''} n'est pas rattachée${fixeNoLine > 1 ? 's' : ''} à une ligne du plan.` : ''));
+        }
+
+        // Supprime TOUTES les transactions (tous les mois), par exemple après un mauvais import.
+        // Garde-fou : il faut taper SUPPRIMER pour confirmer, l'action est irréversible.
+        function deleteAllBudgetTransactions() {
+            const count = window.budgetTransactions.length;
+            if (!count) { alert("Il n'y a aucune transaction à supprimer."); return; }
+            const answer = prompt(`Supprimer définitivement les ${count} transactions de TOUS les mois ?\nCette action est irréversible.\n\nTape SUPPRIMER pour confirmer.`);
+            if (!answer || answer.trim().toUpperCase() !== 'SUPPRIMER') return;
+            window.budgetTransactions.forEach(t => applyTransactionToVariableReel(t.category, t.amount, -1));
+            window.budgetTransactions = [];
+            saveData();
+            renderBudget();
         }
 
         function deleteBudgetTransaction(id) {
