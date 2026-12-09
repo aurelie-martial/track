@@ -7831,8 +7831,15 @@
                     }
                     prepareBudgetImportRows(rows, file.name);
                 } else {
-                    let text = new TextDecoder('utf-8').decode(buf);
-                    if (text.includes('�')) text = new TextDecoder('windows-1252').decode(buf);
+                    // Encodage : UTF-16 (BOM) possible sur certains exports, sinon UTF-8 puis Windows-1252.
+                    const u8 = new Uint8Array(buf);
+                    let text;
+                    if (u8[0] === 0xFF && u8[1] === 0xFE) text = new TextDecoder('utf-16le').decode(buf);
+                    else if (u8[0] === 0xFE && u8[1] === 0xFF) text = new TextDecoder('utf-16be').decode(buf);
+                    else {
+                        text = new TextDecoder('utf-8').decode(buf);
+                        if (text.includes('�')) text = new TextDecoder('windows-1252').decode(buf);
+                    }
                     prepareBudgetCsvImport(text, file.name);
                 }
             }).catch(() => alert("Impossible de lire ce fichier."));
@@ -7884,7 +7891,7 @@
                 cols = { date: 0, label: 1, amounts: [2], debit: -1, credit: -1, category: -1 };
             }
             if (cols.date < 0 || (!cols.amounts.length && cols.debit < 0)) {
-                alert("Je ne retrouve pas les colonnes Date et Montant dans ce fichier. Il faut au moins une colonne « Date » et une colonne « Montant » (ou « Débit »).");
+                alert("Je ne retrouve pas les colonnes Date et Montant dans ce fichier. Il faut au moins une colonne « Date » et une colonne « Montant » (ou « Débit »).\n\n[v2] Colonnes lues (ligne " + (headerIdx + 1) + ") : " + (rows[headerIdx] || []).slice(0, 8).join(' | ') + "\n" + rows.length + " lignes lues.");
                 return;
             }
             const dataRows = hasHeader ? rows.slice(headerIdx + 1) : rows;
