@@ -7856,28 +7856,38 @@
 
         function prepareBudgetImportRows(rows, fileName) {
             if (!rows || rows.length < 1) { alert("Le fichier est vide."); return; }
-            let header = rows[0].map(csvNorm);
-            const hasHeader = !parseCsvDate(rows[0][0]) && !header.some(h => parseCsvDate(h));
-            const find = re => header.findIndex(h => re.test(h));
+            // En-tête : on le cherche dans les 15 premières lignes (certains relevés ont un titre avant).
+            let headerIdx = -1;
+            for (let i = 0; i < Math.min(rows.length, 15); i++) {
+                const h = rows[i].map(csvNorm);
+                if (h.some(x => /date/.test(x)) && h.some(x => /montant|amount|debit|somme/.test(x))) { headerIdx = i; break; }
+            }
+            const hasHeader = headerIdx >= 0 || !parseCsvDate(rows[0][0]);
+            if (headerIdx < 0) headerIdx = 0;
+            const header = hasHeader ? rows[headerIdx].map(csvNorm) : [];
+            const findAll = re => header.map((h, i) => re.test(h) ? i : -1).filter(i => i >= 0);
             let cols;
             if (hasHeader) {
+                const dateCols = findAll(/date/);
+                const preferred = dateCols.find(i => /^date$|operation/.test(header[i]));
                 cols = {
-                    date: find(/^date(\s|$)|date.*(operation|valeur|comptab)|^date$/),
-                    label: find(/libelle|label|description|detail|intitule|objet|beneficiaire|^nom$/),
-                    amount: find(/^montant|^amount|^somme|^valeur$/),
-                    debit: find(/debit/),
-                    credit: find(/credit/),
-                    category: find(/categor/)
+                    date: preferred !== undefined ? preferred : (dateCols[0] !== undefined ? dateCols[0] : -1),
+                    label: (findAll(/libelle|label|description|detail|intitule|objet|beneficiaire|^nom$|^nom\b/)[0] ?? -1),
+                    // Plusieurs colonnes « Montant » possibles (dépenses d'un côté, entrées de l'autre) :
+                    // on les garde toutes et on prend la première renseignée de la ligne.
+                    amounts: findAll(/^montant|^amount|^somme|^valeur$/),
+                    debit: (findAll(/debit/)[0] ?? -1),
+                    credit: (findAll(/credit/)[0] ?? -1),
+                    category: (findAll(/categor/)[0] ?? -1)
                 };
-                if (cols.date < 0) cols.date = header.findIndex(h => /date/.test(h));
             } else {
-                cols = { date: 0, label: 1, amount: 2, debit: -1, credit: -1, category: -1 };
+                cols = { date: 0, label: 1, amounts: [2], debit: -1, credit: -1, category: -1 };
             }
-            if (cols.date < 0 || (cols.amount < 0 && cols.debit < 0)) {
+            if (cols.date < 0 || (!cols.amounts.length && cols.debit < 0)) {
                 alert("Je ne retrouve pas les colonnes Date et Montant dans ce fichier. Il faut au moins une colonne « Date » et une colonne « Montant » (ou « Débit »).");
                 return;
             }
-            const dataRows = hasHeader ? rows.slice(1) : rows;
+            const dataRows = hasHeader ? rows.slice(headerIdx + 1) : rows;
             const parsed = [];
             let skipped = 0;
             dataRows.forEach(r => {
@@ -7889,7 +7899,10 @@
                     if (d !== null && d !== 0) amount = -Math.abs(d);
                     else if (c !== null && c !== 0) amount = Math.abs(c);
                 } else {
-                    amount = parseCsvAmount(r[cols.amount]);
+                    for (const ci of cols.amounts) {
+                        const v = parseCsvAmount(r[ci]);
+                        if (v !== null && v !== 0) { amount = v; break; }
+                    }
                 }
                 if (!date || amount === null || amount === 0) { skipped++; return; }
                 parsed.push({
