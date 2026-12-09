@@ -7821,15 +7821,14 @@
                 if (isExcel) {
                     await loadSheetJs();
                     const wb = XLSX.read(buf, { type: 'array', cellDates: true });
-                    // 1re feuille qui contient des données
-                    let rows = [];
-                    for (const name of wb.SheetNames) {
-                        rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, dateNF: 'yyyy-mm-dd', defval: '' })
+                    // Toutes les feuilles (intercalaires) du classeur
+                    const sheets = wb.SheetNames.map(name => ({
+                        name,
+                        rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, dateNF: 'yyyy-mm-dd', defval: '' })
                             .map(r => r.map(c => String(c == null ? '' : c)))
-                            .filter(r => r.some(c => c.trim() !== ''));
-                        if (rows.length) break;
-                    }
-                    prepareBudgetImportRows(rows, file.name);
+                            .filter(r => r.some(c => c.trim() !== ''))
+                    }));
+                    prepareBudgetImportSheets(sheets, file.name);
                 } else {
                     // Encodage : UTF-16 (BOM) possible sur certains exports, sinon UTF-8 puis Windows-1252.
                     const u8 = new Uint8Array(buf);
@@ -7861,8 +7860,9 @@
             prepareBudgetImportRows(parseCsvText(text), fileName);
         }
 
-        function prepareBudgetImportRows(rows, fileName) {
-            if (!rows || rows.length < 1) { alert("Le fichier est vide."); return; }
+        // Lit un tableau de lignes (une feuille / un CSV) et renvoie { expenses, skipped } ou { error }.
+        function extractBudgetRows(rows) {
+            if (!rows || rows.length < 1) return { error: 'vide' };
             // En-tête : on le cherche dans les 15 premières lignes (certains relevés ont un titre avant).
             let headerIdx = -1;
             for (let i = 0; i < Math.min(rows.length, 15); i++) {
@@ -7891,8 +7891,7 @@
                 cols = { date: 0, label: 1, amounts: [2], debit: -1, credit: -1, category: -1 };
             }
             if (cols.date < 0 || (!cols.amounts.length && cols.debit < 0)) {
-                alert("Je ne retrouve pas les colonnes Date et Montant dans ce fichier. Il faut au moins une colonne « Date » et une colonne « Montant » (ou « Débit »).\n\n[v2] Colonnes lues (ligne " + (headerIdx + 1) + ") : " + (rows[headerIdx] || []).slice(0, 8).join(' | ') + "\n" + rows.length + " lignes lues.");
-                return;
+                return { error: 'colonnes', info: "Colonnes lues (ligne " + (headerIdx + 1) + ") : " + (rows[headerIdx] || []).slice(0, 8).join(' | ') + " — " + rows.length + " lignes lues." };
             }
             const dataRows = hasHeader ? rows.slice(headerIdx + 1) : rows;
             const parsed = [];
@@ -7926,8 +7925,32 @@
                 if (hasNegative && p.amount > 0) { skipped++; return; }
                 expenses.push({ date: p.date, label: p.label, amount: Math.abs(p.amount), csvCategory: p.csvCategory });
             });
+            return { expenses, skipped };
+        }
+
+        // Un seul tableau (CSV ou une feuille Excel).
+        function prepareBudgetImportRows(rows, fileName) {
+            prepareBudgetImportSheets([{ name: '', rows }], fileName);
+        }
+
+        // Plusieurs feuilles (intercalaires Excel) : toutes les feuilles lisibles sont rassemblées.
+        function prepareBudgetImportSheets(sheets, fileName) {
+            const expenses = []; let skipped = 0, readSheets = 0, lastError = null;
+            sheets.forEach(sh => {
+                const r = extractBudgetRows(sh.rows);
+                if (r.error) { if (r.error !== 'vide') lastError = { sheet: sh.name, info: r.info }; return; }
+                readSheets++;
+                expenses.push(...r.expenses);
+                skipped += r.skipped;
+            });
+            if (!readSheets) {
+                alert(lastError
+                    ? "Je ne retrouve pas les colonnes Date et Montant dans ce fichier. Il faut au moins une colonne « Date » et une colonne « Montant » (ou « Débit »).\n\n" + (lastError.sheet ? "Feuille « " + lastError.sheet + " » — " : '') + lastError.info
+                    : "Le fichier est vide.");
+                return;
+            }
             if (!expenses.length) { alert("Aucune dépense trouvée dans ce fichier."); return; }
-            window.budgetCsvPending = { expenses, skipped, fileName };
+            window.budgetCsvPending = { expenses, skipped, fileName, sheets: readSheets };
             openBudgetCsvModal();
         }
 
@@ -7949,9 +7972,34 @@
                 && (csvNorm(t.label) === lab || !lab || !csvNorm(t.label)));
         }
 
+        // Chaque nouvelle ligne de l'aperçu a son propre classement : une catégorie, « Fixe » (charge
+        // fixe, rattachée à une ligne du plan) ou « Ne pas importer ». Un réglage « tout ranger »
+        // applique le même choix à toutes les lignes d'un coup.
+        function budgetCsvFixeLines() {
+            return (window.budgetPlan && window.budgetPlan.fixe) || [];
+        }
+
+        function guessBudgetCsvFixeLine(e) {
+            const lab = csvNorm(e.label);
+            const lines = budgetCsvFixeLines();
+            const byLabel = lines.find(l => csvNorm(l.label).length >= 3 && lab.includes(csvNorm(l.label)));
+            if (byLabel) return byLabel;
+            return lines.find(l => Math.abs((parseFloat(l.prevu) || 0) - e.amount) < 0.005 && csvNorm(l.label).length >= 3 && (lab.includes(csvNorm(l.label).split(' ')[0]))) || null;
+        }
+
         function openBudgetCsvModal() {
             const pending = window.budgetCsvPending;
             if (!pending) return;
+            const cats = [...(window.budgetCategories.depense || [])].sort((a, b) => a.localeCompare(b, 'fr'));
+            const defaultCat = cats.includes('Autre') ? 'Autre' : (cats[0] || '');
+            pending.news = []; pending.dupCount = 0;
+            pending.expenses.forEach(e => {
+                if (findExistingBudgetTx(e)) { pending.dupCount++; return; }
+                let category = guessBudgetCsvCategory(e), fixeLineId = null;
+                const fx = guessBudgetCsvFixeLine(e);
+                if (!category && fx) { category = 'Fixe'; fixeLineId = fx.id; }
+                pending.news.push({ e, category: category || defaultCat, fixeLineId });
+            });
             let modal = document.getElementById('budget-csv-modal');
             if (!modal) {
                 modal = document.createElement('div');
@@ -7959,41 +8007,102 @@
                 modal.className = 'fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto';
                 document.body.appendChild(modal);
             }
-            const cats = [...(window.budgetCategories.depense || [])].sort((a, b) => a.localeCompare(b, 'fr'));
             const esc = escapeMealText;
-            let news = 0, dups = 0;
-            pending.expenses.forEach(e => { if (findExistingBudgetTx(e)) dups++; else news++; });
-            const fmtEur = v => v.toFixed(2).replace('.', ',') + ' €';
-            const preview = pending.expenses.filter(e => !findExistingBudgetTx(e)).slice(0, 8).map(e => {
-                const g = guessBudgetCsvCategory(e);
-                return `<div class="flex justify-between gap-2 text-xs border-b border-slate-50 py-1"><span class="text-slate-500 shrink-0">${e.date.slice(8)}/${e.date.slice(5, 7)}</span><span class="flex-1 truncate text-slate-700">${esc(e.label || '—')}</span><span class="text-slate-400 shrink-0">${g ? esc(g) : '?'}</span><span class="font-semibold text-slate-700 shrink-0">${fmtEur(e.amount)}</span></div>`;
-            }).join('');
             modal.innerHTML = `
-                <div class="bg-white rounded-2xl shadow-xl border border-slate-100 max-w-md w-full overflow-hidden">
-                    <div class="px-6 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
-                        <h3 class="font-bold text-slate-800 text-sm">📥 Importer ${esc(pending.fileName || 'le CSV')}</h3>
+                <div class="bg-white rounded-2xl shadow-xl border border-slate-100 max-w-lg w-full overflow-hidden my-auto">
+                    <div class="px-5 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+                        <h3 class="font-bold text-slate-800 text-sm">📥 Importer ${esc(pending.fileName || 'le CSV')}${pending.sheets > 1 ? ` (${pending.sheets} feuilles)` : ''}</h3>
                         <button onclick="closeBudgetCsvModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">✕</button>
                     </div>
-                    <div class="p-6 space-y-3 text-sm">
+                    <div class="p-5 space-y-3 text-sm">
                         <div class="flex flex-wrap gap-2">
-                            <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">${news} nouvelle${news > 1 ? 's' : ''}</span>
-                            <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-semibold">${dups} déjà présente${dups > 1 ? 's' : ''}</span>
+                            <span id="budget-csv-count-new" class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold"></span>
+                            <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-semibold">${pending.dupCount} déjà présente${pending.dupCount > 1 ? 's' : ''}</span>
                             ${pending.skipped ? `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-xs font-semibold">${pending.skipped} ignorée${pending.skipped > 1 ? 's' : ''} (entrées d'argent ou lignes illisibles)</span>` : ''}
                         </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-500 mb-1">Catégorie pour les lignes non reconnues</label>
-                            <select id="budget-csv-default-cat" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">${cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select>
+                        <div class="bg-slate-50 border border-slate-100 rounded-xl p-3 space-y-2">
+                            <div class="text-[11px] font-bold text-slate-500 uppercase">Tout ranger d'un coup</div>
+                            <div class="flex gap-2">
+                                <select id="budget-csv-bulk" class="flex-1 min-w-0 px-2.5 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+                                    <option value="">Choisir…</option>
+                                    <option value="__fixe__">📌 Fixe (charge fixe)</option>
+                                    ${cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+                                    <option value="__skip__">🚫 Ne pas importer</option>
+                                </select>
+                                <button onclick="applyBudgetCsvBulk()" class="px-3 py-2 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 shrink-0">Appliquer à toutes</button>
+                            </div>
                         </div>
+                        <div id="budget-csv-rows" class="max-h-[42vh] overflow-y-auto -mx-1 px-1 divide-y divide-slate-100"></div>
                         <label class="flex items-start gap-2 text-xs text-slate-600"><input type="checkbox" id="budget-csv-update" checked class="mt-0.5"> Mettre à jour les lignes déjà présentes (catégorie reconnue dans le CSV ou d'après le libellé)</label>
-                        ${preview ? `<div><div class="text-[11px] font-bold text-slate-400 uppercase mb-1">Aperçu des nouvelles lignes</div>${preview}${news > 8 ? `<div class="text-[11px] text-slate-400 mt-1">… et ${news - 8} autres</div>` : ''}</div>` : ''}
-                        <p class="text-[11px] text-slate-400">La catégorie est reconnue par la colonne « Catégorie » du CSV ou quand le libellé contient le nom d'une de tes catégories. Tu pourras modifier chaque ligne ensuite.</p>
+                        <p class="text-[11px] text-slate-400">« Fixe » range la ligne comme une charge fixe, rattachée à la ligne du plan choisie ; elle ne compte alors pas dans les dépenses variables. Tu pourras modifier chaque ligne ensuite.</p>
                     </div>
-                    <div class="px-6 py-4 border-t border-slate-100 flex justify-end gap-2">
+                    <div class="px-5 py-4 border-t border-slate-100 flex justify-end gap-2">
                         <button onclick="closeBudgetCsvModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-50">Annuler</button>
                         <button onclick="confirmBudgetCsvImport()" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-500 hover:bg-indigo-600 text-white">Importer</button>
                     </div>
                 </div>`;
+            renderBudgetCsvRows();
             modal.classList.remove('hidden');
+        }
+
+        function renderBudgetCsvRows() {
+            const pending = window.budgetCsvPending;
+            const box = document.getElementById('budget-csv-rows');
+            if (!pending || !box) return;
+            const esc = escapeMealText;
+            const cats = [...(window.budgetCategories.depense || [])].sort((a, b) => a.localeCompare(b, 'fr'));
+            const fixeLines = budgetCsvFixeLines();
+            const fmtEur = v => v.toFixed(2).replace('.', ',') + ' €';
+            const kept = pending.news.filter(n => n.category !== '__skip__').length;
+            const countEl = document.getElementById('budget-csv-count-new');
+            if (countEl) countEl.innerText = `${kept} à importer`;
+            box.innerHTML = pending.news.map((n, i) => `
+                <div class="py-2 ${n.category === '__skip__' ? 'opacity-40' : ''}">
+                    <div class="flex justify-between gap-2 text-xs">
+                        <span class="text-slate-400 shrink-0">${n.e.date.slice(8)}/${n.e.date.slice(5, 7)}</span>
+                        <span class="flex-1 truncate text-slate-700" title="${esc(n.e.label)}">${esc(n.e.label || '—')}</span>
+                        <span class="font-semibold text-slate-700 shrink-0">${fmtEur(n.e.amount)}</span>
+                    </div>
+                    <div class="flex gap-1.5 mt-1">
+                        <select onchange="setBudgetCsvRowCategory(${i}, this.value)" class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white">
+                            <option value="Fixe" ${n.category === 'Fixe' ? 'selected' : ''}>📌 Fixe</option>
+                            ${cats.map(c => `<option value="${esc(c)}" ${n.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+                            <option value="__skip__" ${n.category === '__skip__' ? 'selected' : ''}>🚫 Ne pas importer</option>
+                        </select>
+                        ${n.category === 'Fixe' ? `<select onchange="setBudgetCsvRowFixeLine(${i}, this.value)" class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white">
+                            <option value="">Quelle charge fixe ?</option>
+                            ${fixeLines.map(l => `<option value="${l.id}" ${n.fixeLineId === l.id ? 'selected' : ''}>${esc(l.label || 'Sans nom')}${l.prevu ? ' · ' + fmtEur(parseFloat(l.prevu) || 0) : ''}</option>`).join('')}
+                        </select>` : ''}
+                    </div>
+                </div>`).join('') || '<div class="py-3 text-xs text-slate-400">Aucune nouvelle ligne.</div>';
+        }
+
+        function setBudgetCsvRowCategory(i, value) {
+            const n = window.budgetCsvPending && window.budgetCsvPending.news[i];
+            if (!n) return;
+            n.category = value;
+            if (value === 'Fixe' && n.fixeLineId == null) { const fx = guessBudgetCsvFixeLine(n.e); n.fixeLineId = fx ? fx.id : null; }
+            renderBudgetCsvRows();
+        }
+
+        function setBudgetCsvRowFixeLine(i, value) {
+            const n = window.budgetCsvPending && window.budgetCsvPending.news[i];
+            if (!n) return;
+            const line = budgetCsvFixeLines().find(l => String(l.id) === String(value));
+            n.fixeLineId = line ? line.id : null;
+        }
+
+        function applyBudgetCsvBulk() {
+            const pending = window.budgetCsvPending;
+            const value = (document.getElementById('budget-csv-bulk') || {}).value;
+            if (!pending || !value) return;
+            pending.news.forEach(n => {
+                if (value === '__fixe__') {
+                    n.category = 'Fixe';
+                    if (n.fixeLineId == null) { const fx = guessBudgetCsvFixeLine(n.e); n.fixeLineId = fx ? fx.id : null; }
+                } else n.category = value;
+            });
+            renderBudgetCsvRows();
         }
 
         function closeBudgetCsvModal() {
@@ -8005,32 +8114,41 @@
         function confirmBudgetCsvImport() {
             const pending = window.budgetCsvPending;
             if (!pending) return;
-            const defaultCat = (document.getElementById('budget-csv-default-cat') || {}).value || '';
             const updateExisting = !!(document.getElementById('budget-csv-update') || {}).checked;
-            let added = 0, updated = 0, dupSkipped = 0;
+            let added = 0, updated = 0, dupSkipped = 0, skippedByUser = 0, fixeNoLine = 0;
             let seq = Date.now();
+            // Lignes déjà présentes : éventuelle mise à jour de catégorie
             pending.expenses.forEach(e => {
-                const guessed = guessBudgetCsvCategory(e);
                 const existing = findExistingBudgetTx(e);
-                if (existing) {
-                    if (updateExisting && guessed && existing.category !== 'Fixe' && existing.category !== guessed) {
-                        applyTransactionToVariableReel(existing.category, existing.amount, -1);
-                        existing.category = guessed;
-                        applyTransactionToVariableReel(guessed, existing.amount, 1);
-                        updated++;
-                    } else dupSkipped++;
-                    return;
+                if (!existing) return;
+                const guessed = guessBudgetCsvCategory(e);
+                if (updateExisting && guessed && existing.category !== 'Fixe' && existing.category !== guessed) {
+                    applyTransactionToVariableReel(existing.category, existing.amount, -1);
+                    existing.category = guessed;
+                    applyTransactionToVariableReel(guessed, existing.amount, 1);
+                    updated++;
+                } else dupSkipped++;
+            });
+            // Nouvelles lignes, avec le classement choisi dans l'aperçu
+            pending.news.forEach(n => {
+                if (n.category === '__skip__' || !n.category) { skippedByUser++; return; }
+                if (n.category === 'Fixe') {
+                    const line = budgetCsvFixeLines().find(l => l.id === n.fixeLineId);
+                    if (!line) fixeNoLine++;
+                    window.budgetTransactions.push(Object.assign(
+                        { id: seq++, date: n.e.date, type: 'depense', category: 'Fixe', label: line ? (line.label || n.e.label) : n.e.label, amount: n.e.amount },
+                        line ? { fixeLineId: line.id } : {}
+                    ));
+                } else {
+                    window.budgetTransactions.push({ id: seq++, date: n.e.date, type: 'depense', category: n.category, label: n.e.label, amount: n.e.amount });
+                    applyTransactionToVariableReel(n.category, n.e.amount, 1);
                 }
-                const category = guessed || defaultCat;
-                if (!category) return;
-                window.budgetTransactions.push({ id: seq++, date: e.date, type: 'depense', category, label: e.label, amount: e.amount });
-                applyTransactionToVariableReel(category, e.amount, 1);
                 added++;
             });
             saveData();
             renderBudget();
             closeBudgetCsvModal();
-            alert(`Import terminé : ${added} ajoutée${added > 1 ? 's' : ''}, ${updated} mise${updated > 1 ? 's' : ''} à jour, ${dupSkipped} déjà présente${dupSkipped > 1 ? 's' : ''} laissée${dupSkipped > 1 ? 's' : ''} telle${dupSkipped > 1 ? 's' : ''} quelle${dupSkipped > 1 ? 's' : ''}.`);
+            alert(`Import terminé : ${added} ajoutée${added > 1 ? 's' : ''}, ${updated} mise${updated > 1 ? 's' : ''} à jour, ${dupSkipped} déjà présente${dupSkipped > 1 ? 's' : ''}${skippedByUser ? `, ${skippedByUser} non importée${skippedByUser > 1 ? 's' : ''}` : ''}.` + (fixeNoLine ? `\n${fixeNoLine} ligne${fixeNoLine > 1 ? 's' : ''} « Fixe » sans charge fixe choisie : elle${fixeNoLine > 1 ? 's' : ''} n'est pas rattachée${fixeNoLine > 1 ? 's' : ''} à une ligne du plan.` : ''));
         }
 
         function deleteBudgetTransaction(id) {
