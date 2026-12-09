@@ -957,6 +957,10 @@
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
                                 Ajouter une transaction
                             </button>
+                            <button onclick="document.getElementById('budget-csv-input').click()" class="bg-white hover:bg-slate-50 text-indigo-600 border border-indigo-200 font-medium py-1.5 px-3 rounded-xl shadow-xs transition-colors text-xs flex items-center justify-center gap-1.5" title="Importer un relevé bancaire au format CSV">
+                                📥 Importer un CSV
+                            </button>
+                            <input type="file" id="budget-csv-input" accept=".csv,.txt,text/csv" class="hidden" onchange="handleBudgetCsvFile(this)">
                         </div>
                         <!-- Filtre par catégorie : ne restreint que l'affichage de la liste ci-dessous,
                              aucun impact sur les totaux (Restant total, Enveloppe...) calculés ailleurs. -->
@@ -4079,6 +4083,45 @@
             return { good: good.length, bad: bad.length, gap: enough ? avg(good) - avg(bad) : null, avgGood: enough ? avg(good) : null, avgBad: enough ? avg(bad) : null };
         }
 
+        // Habitudes du tracker rangées par bloc (Rituel, Sport...) : pour chacune, l'humeur moyenne
+        // les jours où elle est cochée ✓ comparée aux jours où elle ne l'est pas (3 jours minimum
+        // de chaque côté). Même lecture que les domaines : un lien, pas une preuve de cause.
+        function renderMoodHabitBlocks() {
+            const fmt = v => v.toFixed(1).replace('.', ',');
+            const avg = list => list.reduce((a, b) => a + b, 0) / list.length;
+            const blocks = (window.categories || []).map(cat => {
+                const rows = (window.habits || []).filter(h => h.category === cat).map(h => {
+                    const done = [], notDone = [];
+                    Object.keys(window.moodHistory).forEach(day => {
+                        const general = window.moodHistory[day];
+                        if (!general) return;
+                        const st = h.history[day];
+                        if (st === true) done.push(general);
+                        else if (st !== 'na' && st !== undefined) notDone.push(general);
+                    });
+                    const enough = done.length >= 3 && notDone.length >= 3;
+                    return { h, done: done.length, notDone: notDone.length, avgDone: enough ? avg(done) : null, avgNot: enough ? avg(notDone) : null, gap: enough ? avg(done) - avg(notDone) : null };
+                }).sort((x, y) => (y.gap === null ? -99 : y.gap) - (x.gap === null ? -99 : x.gap));
+                return { cat, rows };
+            }).filter(b => b.rows.length);
+            if (!blocks.length) return '';
+            const esc = escapeMealText;
+            return `<div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 sm:p-6 space-y-3 mt-4">
+                <span class="font-bold text-slate-800 tracking-wide text-sm uppercase">🌱 Mes habitudes et mon humeur</span>
+                ${blocks.map(b => `
+                    <div class="border border-slate-100 rounded-xl p-3">
+                        <div class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">${esc(b.cat)}</div>
+                        <div class="space-y-1.5">${b.rows.map(r => `
+                            <div class="flex items-start justify-between gap-2 text-sm">
+                                <span class="text-slate-700">${esc(r.h.title)}</span>
+                                <span class="text-xs text-right ${r.gap === null ? 'text-slate-400' : (r.gap > 0 ? 'text-emerald-600 font-semibold' : (r.gap < 0 ? 'text-rose-500 font-semibold' : 'text-slate-500'))}">${r.gap === null
+                                    ? `pas assez de jours (${r.done}/3 ✓, ${r.notDone}/3 ✗)`
+                                    : `${fmt(r.avgDone)} avec ✓ · ${fmt(r.avgNot)} sans · ${r.gap > 0 ? '▲ +' : (r.gap < 0 ? '▼ ' : '＝ ')}${fmt(r.gap)}`}</span>
+                            </div>`).join('')}</div>
+                    </div>`).join('')}
+            </div>`;
+        }
+
         function renderMoodImpact(monthIndex, totalDays) {
             const block = document.getElementById('mood-impact-block');
             if (!block) return;
@@ -4105,7 +4148,8 @@
                         </div>
                     `).join('')}
                     <p class="text-[11px] text-slate-400">Comparaison sur toute la période saisie. Plus l'écart est grand, plus le domaine va de pair avec ton humeur générale, sans prouver qu'il en est la cause.</p>
-                </div>`;
+                </div>
+                ${renderMoodHabitBlocks()}`;
         }
 
         // Ouvre l'overlay d'humeur + commentaire pour une journée donnée (affiche l'humeur
@@ -7705,6 +7749,238 @@
             saveData();
             renderBudget();
             closeNewTransactionOverlay();
+        }
+
+
+        // --- IMPORT CSV DES TRANSACTIONS ---
+        // Lit un relevé bancaire (séparateur ; , ou tabulation, avec ou sans en-tête), repère les
+        // colonnes date / libellé / montant (ou débit-crédit) / catégorie, puis affiche un aperçu
+        // avant d'ajouter. Les lignes déjà présentes (même date, même montant, même libellé) ne sont
+        // jamais dupliquées ; si la case est cochée, leur catégorie est mise à jour.
+        window.budgetCsvPending = null;
+
+        function csvNorm(v) { return String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase(); }
+
+        function parseCsvText(text) {
+            text = text.replace(/^﻿/, '');
+            const firstLines = text.split(/\r?\n/).slice(0, 5).join('\n');
+            const counts = { ';': (firstLines.match(/;/g) || []).length, ',': (firstLines.match(/,/g) || []).length, '\t': (firstLines.match(/\t/g) || []).length };
+            const delim = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+            const rows = []; let row = [], cur = '', inQ = false;
+            for (let i = 0; i < text.length; i++) {
+                const c = text[i];
+                if (inQ) {
+                    if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; }
+                    else if (c === '"') inQ = false;
+                    else cur += c;
+                } else if (c === '"') inQ = true;
+                else if (c === delim) { row.push(cur); cur = ''; }
+                else if (c === '\n' || c === '\r') {
+                    if (c === '\r' && text[i + 1] === '\n') i++;
+                    row.push(cur); cur = '';
+                    if (row.some(x => x.trim() !== '')) rows.push(row);
+                    row = [];
+                } else cur += c;
+            }
+            row.push(cur);
+            if (row.some(x => x.trim() !== '')) rows.push(row);
+            return rows;
+        }
+
+        function parseCsvDate(v) {
+            v = String(v || '').trim();
+            let m = v.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+            if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+            m = v.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4}|\d{2})(?!\d)/);
+            if (m) {
+                const y = m[3].length === 2 ? '20' + m[3] : m[3];
+                return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+            }
+            return null;
+        }
+
+        function parseCsvAmount(v) {
+            let t = String(v == null ? '' : v).replace(/[\s €$]/g, '');
+            if (!t) return null;
+            let neg = /^-|^\(.*\)$|-$/.test(t);
+            t = t.replace(/[()+\-]/g, '');
+            const lastC = t.lastIndexOf(','), lastD = t.lastIndexOf('.');
+            if (lastC > -1 && lastD > -1) t = lastC > lastD ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+            else if (lastC > -1) t = t.replace(',', '.');
+            const n = parseFloat(t);
+            if (isNaN(n)) return null;
+            return neg ? -n : n;
+        }
+
+        function handleBudgetCsvFile(input) {
+            const file = input.files && input.files[0];
+            input.value = '';
+            if (!file) return;
+            file.arrayBuffer().then(buf => {
+                let text = new TextDecoder('utf-8').decode(buf);
+                if (text.includes('�')) text = new TextDecoder('windows-1252').decode(buf);
+                prepareBudgetCsvImport(text, file.name);
+            }).catch(() => alert("Impossible de lire ce fichier."));
+        }
+
+        function prepareBudgetCsvImport(text, fileName) {
+            const rows = parseCsvText(text);
+            if (rows.length < 1) { alert("Le fichier est vide."); return; }
+            let header = rows[0].map(csvNorm);
+            const hasHeader = !parseCsvDate(rows[0][0]) && !header.some(h => parseCsvDate(h));
+            const find = re => header.findIndex(h => re.test(h));
+            let cols;
+            if (hasHeader) {
+                cols = {
+                    date: find(/^date(\s|$)|date.*(operation|valeur|comptab)|^date$/),
+                    label: find(/libelle|label|description|detail|intitule|objet|beneficiaire|^nom$/),
+                    amount: find(/^montant|^amount|^somme|^valeur$/),
+                    debit: find(/debit/),
+                    credit: find(/credit/),
+                    category: find(/categor/)
+                };
+                if (cols.date < 0) cols.date = header.findIndex(h => /date/.test(h));
+            } else {
+                cols = { date: 0, label: 1, amount: 2, debit: -1, credit: -1, category: -1 };
+            }
+            if (cols.date < 0 || (cols.amount < 0 && cols.debit < 0)) {
+                alert("Je ne retrouve pas les colonnes Date et Montant dans ce fichier. Il faut au moins une colonne « Date » et une colonne « Montant » (ou « Débit »).");
+                return;
+            }
+            const dataRows = hasHeader ? rows.slice(1) : rows;
+            const parsed = [];
+            let skipped = 0;
+            dataRows.forEach(r => {
+                const date = parseCsvDate(r[cols.date]);
+                let amount = null;
+                if (cols.debit >= 0 || cols.credit >= 0) {
+                    const d = cols.debit >= 0 ? parseCsvAmount(r[cols.debit]) : null;
+                    const c = cols.credit >= 0 ? parseCsvAmount(r[cols.credit]) : null;
+                    if (d !== null && d !== 0) amount = -Math.abs(d);
+                    else if (c !== null && c !== 0) amount = Math.abs(c);
+                } else {
+                    amount = parseCsvAmount(r[cols.amount]);
+                }
+                if (!date || amount === null || amount === 0) { skipped++; return; }
+                parsed.push({
+                    date, amount,
+                    label: cols.label >= 0 ? String(r[cols.label] || '').trim().replace(/\s+/g, ' ') : '',
+                    csvCategory: cols.category >= 0 ? String(r[cols.category] || '').trim() : ''
+                });
+            });
+            // Sans aucun montant négatif dans le fichier, tout est considéré comme une dépense ;
+            // sinon seuls les montants négatifs (débits) sont importés, les entrées d'argent sont ignorées.
+            const hasNegative = parsed.some(p => p.amount < 0);
+            const expenses = [];
+            parsed.forEach(p => {
+                if (hasNegative && p.amount > 0) { skipped++; return; }
+                expenses.push({ date: p.date, label: p.label, amount: Math.abs(p.amount), csvCategory: p.csvCategory });
+            });
+            if (!expenses.length) { alert("Aucune dépense trouvée dans ce fichier."); return; }
+            window.budgetCsvPending = { expenses, skipped, fileName };
+            openBudgetCsvModal();
+        }
+
+        function guessBudgetCsvCategory(e) {
+            const cats = window.budgetCategories.depense || [];
+            if (e.csvCategory) {
+                const hit = cats.find(c => csvNorm(c) === csvNorm(e.csvCategory));
+                if (hit) return hit;
+            }
+            const lab = csvNorm(e.label);
+            const hit = cats.filter(c => csvNorm(c).length >= 3 && lab.includes(csvNorm(c))).sort((a, b) => b.length - a.length)[0];
+            return hit || null;
+        }
+
+        function findExistingBudgetTx(e) {
+            const lab = csvNorm(e.label);
+            return window.budgetTransactions.find(t => t.date === e.date
+                && Math.abs((parseFloat(t.amount) || 0) - e.amount) < 0.005
+                && (csvNorm(t.label) === lab || !lab || !csvNorm(t.label)));
+        }
+
+        function openBudgetCsvModal() {
+            const pending = window.budgetCsvPending;
+            if (!pending) return;
+            let modal = document.getElementById('budget-csv-modal');
+            if (!modal) {
+                modal = document.createElement('div');
+                modal.id = 'budget-csv-modal';
+                modal.className = 'fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto';
+                document.body.appendChild(modal);
+            }
+            const cats = [...(window.budgetCategories.depense || [])].sort((a, b) => a.localeCompare(b, 'fr'));
+            const esc = escapeMealText;
+            let news = 0, dups = 0;
+            pending.expenses.forEach(e => { if (findExistingBudgetTx(e)) dups++; else news++; });
+            const fmtEur = v => v.toFixed(2).replace('.', ',') + ' €';
+            const preview = pending.expenses.filter(e => !findExistingBudgetTx(e)).slice(0, 8).map(e => {
+                const g = guessBudgetCsvCategory(e);
+                return `<div class="flex justify-between gap-2 text-xs border-b border-slate-50 py-1"><span class="text-slate-500 shrink-0">${e.date.slice(8)}/${e.date.slice(5, 7)}</span><span class="flex-1 truncate text-slate-700">${esc(e.label || '—')}</span><span class="text-slate-400 shrink-0">${g ? esc(g) : '?'}</span><span class="font-semibold text-slate-700 shrink-0">${fmtEur(e.amount)}</span></div>`;
+            }).join('');
+            modal.innerHTML = `
+                <div class="bg-white rounded-2xl shadow-xl border border-slate-100 max-w-md w-full overflow-hidden">
+                    <div class="px-6 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+                        <h3 class="font-bold text-slate-800 text-sm">📥 Importer ${esc(pending.fileName || 'le CSV')}</h3>
+                        <button onclick="closeBudgetCsvModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">✕</button>
+                    </div>
+                    <div class="p-6 space-y-3 text-sm">
+                        <div class="flex flex-wrap gap-2">
+                            <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">${news} nouvelle${news > 1 ? 's' : ''}</span>
+                            <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-semibold">${dups} déjà présente${dups > 1 ? 's' : ''}</span>
+                            ${pending.skipped ? `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-xs font-semibold">${pending.skipped} ignorée${pending.skipped > 1 ? 's' : ''} (entrées d'argent ou lignes illisibles)</span>` : ''}
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">Catégorie pour les lignes non reconnues</label>
+                            <select id="budget-csv-default-cat" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">${cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select>
+                        </div>
+                        <label class="flex items-start gap-2 text-xs text-slate-600"><input type="checkbox" id="budget-csv-update" checked class="mt-0.5"> Mettre à jour les lignes déjà présentes (catégorie reconnue dans le CSV ou d'après le libellé)</label>
+                        ${preview ? `<div><div class="text-[11px] font-bold text-slate-400 uppercase mb-1">Aperçu des nouvelles lignes</div>${preview}${news > 8 ? `<div class="text-[11px] text-slate-400 mt-1">… et ${news - 8} autres</div>` : ''}</div>` : ''}
+                        <p class="text-[11px] text-slate-400">La catégorie est reconnue par la colonne « Catégorie » du CSV ou quand le libellé contient le nom d'une de tes catégories. Tu pourras modifier chaque ligne ensuite.</p>
+                    </div>
+                    <div class="px-6 py-4 border-t border-slate-100 flex justify-end gap-2">
+                        <button onclick="closeBudgetCsvModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-50">Annuler</button>
+                        <button onclick="confirmBudgetCsvImport()" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-500 hover:bg-indigo-600 text-white">Importer</button>
+                    </div>
+                </div>`;
+            modal.classList.remove('hidden');
+        }
+
+        function closeBudgetCsvModal() {
+            const modal = document.getElementById('budget-csv-modal');
+            if (modal) modal.classList.add('hidden');
+            window.budgetCsvPending = null;
+        }
+
+        function confirmBudgetCsvImport() {
+            const pending = window.budgetCsvPending;
+            if (!pending) return;
+            const defaultCat = (document.getElementById('budget-csv-default-cat') || {}).value || '';
+            const updateExisting = !!(document.getElementById('budget-csv-update') || {}).checked;
+            let added = 0, updated = 0, dupSkipped = 0;
+            let seq = Date.now();
+            pending.expenses.forEach(e => {
+                const guessed = guessBudgetCsvCategory(e);
+                const existing = findExistingBudgetTx(e);
+                if (existing) {
+                    if (updateExisting && guessed && existing.category !== 'Fixe' && existing.category !== guessed) {
+                        applyTransactionToVariableReel(existing.category, existing.amount, -1);
+                        existing.category = guessed;
+                        applyTransactionToVariableReel(guessed, existing.amount, 1);
+                        updated++;
+                    } else dupSkipped++;
+                    return;
+                }
+                const category = guessed || defaultCat;
+                if (!category) return;
+                window.budgetTransactions.push({ id: seq++, date: e.date, type: 'depense', category, label: e.label, amount: e.amount });
+                applyTransactionToVariableReel(category, e.amount, 1);
+                added++;
+            });
+            saveData();
+            renderBudget();
+            closeBudgetCsvModal();
+            alert(`Import terminé : ${added} ajoutée${added > 1 ? 's' : ''}, ${updated} mise${updated > 1 ? 's' : ''} à jour, ${dupSkipped} déjà présente${dupSkipped > 1 ? 's' : ''} laissée${dupSkipped > 1 ? 's' : ''} telle${dupSkipped > 1 ? 's' : ''} quelle${dupSkipped > 1 ? 's' : ''}.`);
         }
 
         function deleteBudgetTransaction(id) {
