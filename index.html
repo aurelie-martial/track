@@ -5498,48 +5498,70 @@
                 const sonOff = isSonHabit(h) && !isSonDay(now);
                 return !archived && !sonOff && h.history[habitKey] !== 'na';
             });
-            // Groupe Sport : les séances forment UNE seule ligne (réussie dès qu'une séance est
-            // cochée) et on affiche l'avancement de la semaine (objectif SPORT_WEEK_TARGET séances).
-            const sportToday = todayHabits.filter(h => isSportGroupCategory(h.category));
+            // Le groupe Sport a sa propre carte (séances de la semaine) ; la carte Habitudes ne
+            // reprend que les autres habitudes du jour.
+            const sportHabitsAll = (window.habits || []).filter(h => isSportGroupCategory(h.category));
             const otherToday = todayHabits.filter(h => !isSportGroupCategory(h.category));
-            const sportDoneToday = sportToday.some(h => h.history[habitKey] === true);
-            let sportWeekSessions = 0;
-            {
-                const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-                monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-                for (let i = 0; i < 7; i++) {
-                    const day = new Date(monday); day.setDate(monday.getDate() + i);
-                    const k = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`;
-                    if (window.habitRestDays && window.habitRestDays[k]) continue;
-                    (window.habits || []).filter(h => isSportGroupCategory(h.category)).forEach(h => { if (h.history[k] === true) sportWeekSessions++; });
-                }
-            }
+            const isUnfilled = h => h.history[habitKey] === undefined || h.history[habitKey] === null;
             const doneList = otherToday.filter(h => h.history[habitKey] === true);
             // « À faire » = cases laissées vides : une croix (pas fait) ou un tiret (sans objet) est
             // une décision prise, donc ça ne reste plus à faire.
-            const isUnfilled = h => h.history[habitKey] === undefined || h.history[habitKey] === null;
             const todoList = otherToday.filter(isUnfilled);
-            const totalCount = otherToday.length + (sportToday.length ? 1 : 0);
-            const doneCount = doneList.length + (sportToday.length && sportDoneToday ? 1 : 0);
-            const missedCount = otherToday.filter(h => h.history[habitKey] === 'missed').length
-                + (sportToday.length && !sportDoneToday && sportToday.some(h => h.history[habitKey] === 'missed') ? 1 : 0);
+            const totalCount = otherToday.length;
+            const doneCount = doneList.length;
+            const missedCount = otherToday.filter(h => h.history[habitKey] === 'missed').length;
             const todoNames = todoList.map(h => esc(h.title));
-            if (sportToday.length && !sportDoneToday && sportToday.some(isUnfilled)) todoNames.push('Sport');
+            // Grosses cases : vert (fait ✓) et rouge (pas fait ✗), icône et nombre à l'intérieur.
+            const bigTiles = (okCount, koCount, okSub, koSub) => `<div class="grid grid-cols-2 gap-2.5">
+                    <div class="rounded-2xl bg-emerald-50 border border-emerald-200 py-3 px-3 flex flex-col items-center justify-center">
+                        <div class="flex items-center gap-1.5 text-emerald-600"><span class="text-3xl font-black leading-none">✓</span><span class="text-4xl font-extrabold leading-none">${okCount}</span></div>
+                        <div class="text-[11px] font-semibold text-emerald-700/70 mt-1">${okSub}</div>
+                    </div>
+                    <div class="rounded-2xl ${koCount ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-200'} border py-3 px-3 flex flex-col items-center justify-center">
+                        <div class="flex items-center gap-1.5 ${koCount ? 'text-rose-500' : 'text-slate-300'}"><span class="text-3xl font-black leading-none">✗</span><span class="text-4xl font-extrabold leading-none">${koCount}</span></div>
+                        <div class="text-[11px] font-semibold ${koCount ? 'text-rose-600/70' : 'text-slate-400'} mt-1">${koSub}</div>
+                    </div>
+                </div>`;
             let habitsContent;
             if (isRestDay) {
                 habitsContent = `<div class="text-sm text-amber-600 font-semibold">🌿 Journée tranquille</div>`;
             } else if (!totalCount) {
                 habitsContent = `<div class="text-sm text-slate-300">Aucune habitude aujourd'hui</div>`;
             } else {
-                habitsContent = `<div class="flex items-baseline gap-3"><span class="text-2xl font-extrabold text-emerald-600">✓ ${doneCount}</span>${missedCount ? `<span class="text-2xl font-extrabold text-rose-500">✗ ${missedCount}</span>` : ''}<span class="text-sm font-semibold text-slate-400">/ ${totalCount}</span></div>` +
+                habitsContent = bigTiles(doneCount, missedCount, `fait${doneCount > 1 ? 'es' : 'e'} sur ${totalCount}`, 'pas fait') +
                     (todoNames.length
-                        ? `<div class="text-xs text-slate-500 mt-1.5">À faire : ${todoNames.join(' · ')}</div>`
-                        : `<div class="text-xs font-semibold text-emerald-600 mt-1.5">${missedCount ? '✓ Tout est rempli' : '🎉 Tout est coché !'}</div>`) +
-                    (sportToday.length
-                        ? `<div class="text-[11px] mt-1.5 font-semibold ${sportWeekSessions >= SPORT_WEEK_TARGET ? 'text-emerald-600' : 'text-slate-400'}">💪 Sport cette semaine : ${sportWeekSessions}/${SPORT_WEEK_TARGET}${sportWeekSessions >= SPORT_WEEK_TARGET ? ' ✓' : ''}</div>`
-                        : '');
+                        ? `<div class="text-xs text-slate-500 mt-2.5">À faire : ${todoNames.join(' · ')}</div>`
+                        : `<div class="text-xs font-semibold text-emerald-600 mt-2.5">${missedCount ? '✓ Tout est rempli' : '🎉 Tout est coché !'}</div>`);
             }
             const habitsHtml = card('🌱 Habitudes du jour', 'text-emerald-600', habitsContent, 'habits');
+
+            // Carte Sport (habitudes) : objectif de la semaine, du lundi au dimanche.
+            let sportWeekHtml = '';
+            if (sportHabitsAll.length) {
+                const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+                let sessions = 0, missedDays = 0;
+                const dayStatus = [];
+                for (let i = 0; i < 7; i++) {
+                    const day = new Date(monday); day.setDate(monday.getDate() + i);
+                    const k = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`;
+                    const isRest = !!(window.habitRestDays && window.habitRestDays[k]);
+                    const doneN = isRest ? 0 : sportHabitsAll.filter(h => h.history[k] === true).length;
+                    const missed = !isRest && !doneN && sportHabitsAll.some(h => h.history[k] === 'missed');
+                    sessions += doneN;
+                    if (missed) missedDays++;
+                    dayStatus.push({ label: day.toLocaleDateString('fr-FR', { weekday: 'narrow' }).toUpperCase(), done: doneN, missed, today: day.getTime() === new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() });
+                }
+                const reached = sessions >= SPORT_WEEK_TARGET;
+                const dots = `<div class="flex justify-between mt-3">${dayStatus.map(d => `
+                    <div class="flex flex-col items-center gap-1">
+                        <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${d.done ? 'bg-emerald-500 text-white' : (d.missed ? 'bg-rose-100 text-rose-500' : 'bg-slate-100 text-slate-300')} ${d.today ? 'ring-2 ring-indigo-300' : ''}">${d.done ? (d.done > 1 ? d.done : '✓') : (d.missed ? '✗' : '·')}</div>
+                        <span class="text-[10px] font-semibold ${d.today ? 'text-indigo-600' : 'text-slate-400'}">${d.label}</span>
+                    </div>`).join('')}</div>`;
+                sportWeekHtml = card('💪 Sport — séances de la semaine', 'text-emerald-600',
+                    bigTiles(sessions, missedDays, `séance${sessions > 1 ? 's' : ''} sur ${SPORT_WEEK_TARGET}`, `jour${missedDays > 1 ? 's' : ''} pas fait${missedDays > 1 ? 's' : ''}`) +
+                    `<div class="text-xs font-semibold mt-2.5 ${reached ? 'text-emerald-600' : 'text-slate-500'}">${reached ? '🎉 Objectif de la semaine atteint !' : `Encore ${SPORT_WEEK_TARGET - sessions} séance${SPORT_WEEK_TARGET - sessions > 1 ? 's' : ''} pour l'objectif`}</div>` + dots, 'habits');
+            }
 
             // Humeur du jour (humeur générale + domaines), clé identique à celle des habitudes
             const moodLevel = (window.moodHistory || {})[habitKey];
@@ -5584,7 +5606,7 @@
                    <div class="text-xs ${todoTasks ? 'text-slate-500' : 'font-semibold text-emerald-600'} mt-1.5">${todoTasks ? `${todoTasks} tâche${todoTasks > 1 ? 's' : ''} à faire` : '🎉 Plus rien à faire !'}</div>`
                 : `<div class="text-sm text-slate-300">Aucune tâche</div>`, 'todo');
 
-            body.innerHTML = mealsHtml + sportHtml + weightHtml + budgetHtml + habitsHtml + moodHtml + todoHtml;
+            body.innerHTML = mealsHtml + sportHtml + sportWeekHtml + weightHtml + budgetHtml + habitsHtml + moodHtml + todoHtml;
         }
 
         function closeNotifModal() {
