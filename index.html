@@ -5453,10 +5453,10 @@
                        ${sportVisual}<div class="text-sm text-slate-700 whitespace-pre-line">${esc(sportNote)}</div>
                        <div class="mt-1 text-[11px] font-semibold text-emerald-600">↗ Ouvrir Grity</div>
                    </a>`;
-            const sportHtml = card('💪 Sport', 'text-emerald-600', (sportNote || sportPhoto)
+            const sportTodayInner = (sportNote || sportPhoto)
                 ? `${sportBody}
                    <div class="mt-2 text-xs font-semibold ${sportDone ? 'text-emerald-600' : 'text-slate-400'}">${sportDone ? '✓ Séance faite' : 'Séance à faire'}</div>`
-                : `<div class="text-sm text-slate-600">😴 Jour de repos</div>`, 'sport');
+                : `<div class="text-sm text-slate-600">🛌 Jour de repos</div>`;
 
             // Poids : dernière mesure + écart avec la précédente
             const measures = [...window.sportMeasurements].filter(m => m.weight !== undefined && m.weight !== null && m.weight !== '')
@@ -5500,7 +5500,6 @@
             });
             // Le groupe Sport a sa propre carte (séances de la semaine) ; la carte Habitudes ne
             // reprend que les autres habitudes du jour.
-            const sportHabitsAll = (window.habits || []).filter(h => isSportGroupCategory(h.category));
             const otherToday = todayHabits.filter(h => !isSportGroupCategory(h.category));
             const isUnfilled = h => h.history[habitKey] === undefined || h.history[habitKey] === null;
             const doneList = otherToday.filter(h => h.history[habitKey] === true);
@@ -5535,33 +5534,46 @@
             }
             const habitsHtml = card('🌱 Habitudes du jour', 'text-emerald-600', habitsContent, 'habits');
 
-            // Carte Sport (habitudes) : objectif de la semaine, du lundi au dimanche.
-            let sportWeekHtml = '';
-            if (sportHabitsAll.length) {
-                const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-                monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-                let sessions = 0, missedDays = 0;
-                const dayStatus = [];
-                for (let i = 0; i < 7; i++) {
-                    const day = new Date(monday); day.setDate(monday.getDate() + i);
-                    const k = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`;
-                    const isRest = !!(window.habitRestDays && window.habitRestDays[k]);
-                    const doneN = isRest ? 0 : sportHabitsAll.filter(h => h.history[k] === true).length;
-                    const missed = !isRest && !doneN && sportHabitsAll.some(h => h.history[k] === 'missed');
-                    sessions += doneN;
-                    if (missed) missedDays++;
-                    dayStatus.push({ label: day.toLocaleDateString('fr-FR', { weekday: 'narrow' }).toUpperCase(), done: doneN, missed, today: day.getTime() === new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() });
-                }
-                const reached = sessions >= SPORT_WEEK_TARGET;
-                const dots = `<div class="flex justify-between mt-3">${dayStatus.map(d => `
-                    <div class="flex flex-col items-center gap-1">
-                        <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${d.done ? 'bg-emerald-500 text-white' : (d.missed ? 'bg-rose-100 text-rose-500' : 'bg-slate-100 text-slate-300')} ${d.today ? 'ring-2 ring-indigo-300' : ''}">${d.done ? (d.done > 1 ? d.done : '✓') : (d.missed ? '✗' : '·')}</div>
-                        <span class="text-[10px] font-semibold ${d.today ? 'text-indigo-600' : 'text-slate-400'}">${d.label}</span>
-                    </div>`).join('')}</div>`;
-                sportWeekHtml = card('💪 Sport — séances de la semaine', 'text-emerald-600',
-                    bigTiles(sessions, missedDays, `séance${sessions > 1 ? 's' : ''} sur ${SPORT_WEEK_TARGET}`, `jour${missedDays > 1 ? 's' : ''} pas fait${missedDays > 1 ? 's' : ''}`) +
-                    `<div class="text-xs font-semibold mt-2.5 ${reached ? 'text-emerald-600' : 'text-slate-500'}">${reached ? '🎉 Objectif de la semaine atteint !' : `Encore ${SPORT_WEEK_TARGET - sessions} séance${SPORT_WEEK_TARGET - sessions > 1 ? 's' : ''} pour l'objectif`}</div>` + dots, 'habits');
+            // Carte Sport unique : séances faites cette semaine (n/objectif, de rouge à vert), séance du
+            // jour, et la semaine en 7 pastilles (photo de la séance prévue, ✓ si faite, 🛌 sinon).
+            const sportHabitsAll = (window.habits || []).filter(h => isSportGroupCategory(h.category));
+            const mondayOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            mondayOfWeek.setDate(mondayOfWeek.getDate() - ((mondayOfWeek.getDay() + 6) % 7));
+            const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+            let sportSessions = 0;
+            const sportDays = [];
+            for (let i = 0; i < 7; i++) {
+                const day = new Date(mondayOfWeek); day.setDate(mondayOfWeek.getDate() + i);
+                const k = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`;
+                const iso = formatDateISO(day);
+                const habitDone = (window.habitRestDays && window.habitRestDays[k]) ? 0 : sportHabitsAll.filter(h => h.history[k] === true).length;
+                const plannerDone = isSportDayDone(iso);
+                const sessions = habitDone + (habitDone === 0 && plannerDone ? 1 : 0);
+                sportSessions += sessions;
+                const note = (window.sportWeekPlans[iso] || '').trim();
+                const photo = window.sportWeekPhotos[iso];
+                const visual = photo ? `<img src="${photo}" alt="" class="w-full h-full object-cover">`
+                    : (getSportDefaultVisual(note) ? `<div class="w-full h-full [&>svg]:w-full [&>svg]:h-full">${getSportDefaultVisual(note).svg}</div>` : '');
+                sportDays.push({ label: day.toLocaleDateString('fr-FR', { weekday: 'narrow' }).toUpperCase(), sessions, planned: !!(note || photo), visual, today: day.getTime() === todayMidnight });
             }
+            const sportTone = sportSessions >= SPORT_WEEK_TARGET ? { bg: 'bg-emerald-50 border-emerald-200', fg: 'text-emerald-600', sub: 'text-emerald-700/70' }
+                : sportSessions === 2 ? { bg: 'bg-yellow-50 border-yellow-200', fg: 'text-yellow-500', sub: 'text-yellow-700/70' }
+                : sportSessions === 1 ? { bg: 'bg-orange-50 border-orange-200', fg: 'text-orange-500', sub: 'text-orange-700/70' }
+                : { bg: 'bg-rose-50 border-rose-200', fg: 'text-rose-500', sub: 'text-rose-600/70' };
+            const sportDots = `<div class="flex justify-between mt-3">${sportDays.map(d => `
+                <div class="flex flex-col items-center gap-1">
+                    <div class="relative w-9 h-9">
+                        <div class="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center ${d.planned && d.visual ? '' : 'bg-slate-100'} ${d.sessions ? 'ring-2 ring-emerald-500' : (d.today ? 'ring-2 ring-indigo-300' : '')}">${d.planned && d.visual ? d.visual : (d.planned ? '<span class="text-sm">💪</span>' : '<span class="text-base">🛌</span>')}</div>
+                        ${d.sessions ? `<span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] font-black flex items-center justify-center leading-none">${d.sessions > 1 ? d.sessions : '✓'}</span>` : ''}
+                    </div>
+                    <span class="text-[10px] font-semibold ${d.today ? 'text-indigo-600' : 'text-slate-400'}">${d.label}</span>
+                </div>`).join('')}</div>`;
+            const sportHtml = card('💪 Sport', 'text-emerald-600',
+                `<div class="rounded-2xl ${sportTone.bg} border py-3 px-3 flex flex-col items-center justify-center">
+                    <div class="${sportTone.fg} flex items-baseline gap-1"><span class="text-5xl font-extrabold leading-none">${sportSessions}</span><span class="text-2xl font-bold leading-none opacity-70">/${SPORT_WEEK_TARGET}</span></div>
+                    <div class="text-[11px] font-semibold ${sportTone.sub} mt-1">séance${sportSessions > 1 ? 's' : ''} cette semaine</div>
+                </div>
+                <div class="mt-3">${sportTodayInner}</div>` + sportDots, 'sport');
 
             // Humeur du jour (humeur générale + domaines), clé identique à celle des habitudes
             const moodLevel = (window.moodHistory || {})[habitKey];
@@ -5606,7 +5618,7 @@
                    <div class="text-xs ${todoTasks ? 'text-slate-500' : 'font-semibold text-emerald-600'} mt-1.5">${todoTasks ? `${todoTasks} tâche${todoTasks > 1 ? 's' : ''} à faire` : '🎉 Plus rien à faire !'}</div>`
                 : `<div class="text-sm text-slate-300">Aucune tâche</div>`, 'todo');
 
-            body.innerHTML = mealsHtml + sportHtml + sportWeekHtml + weightHtml + budgetHtml + habitsHtml + moodHtml + todoHtml;
+            body.innerHTML = mealsHtml + sportHtml + weightHtml + budgetHtml + habitsHtml + moodHtml + todoHtml;
         }
 
         function closeNotifModal() {
