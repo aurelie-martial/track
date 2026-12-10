@@ -8081,7 +8081,10 @@
                         <span class="text-slate-400 shrink-0">${n.e.date.slice(8)}/${n.e.date.slice(5, 7)}</span>
                         <span class="font-semibold text-slate-700 shrink-0 ml-auto">${fmtEur(n.e.amount)}</span>
                     </div>
-                    <input type="text" value="${esc(n.label != null ? n.label : n.e.label)}" placeholder="Intitulé" oninput="setBudgetCsvRowLabel(${i}, this.value)" class="w-full mt-1 px-2 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-700 bg-white">
+                    <div class="flex gap-1.5 mt-1">
+                        <button type="button" onclick="toggleBudgetCsvRowAlert(${i})" class="px-1.5 rounded-lg border border-slate-200 text-sm leading-none ${n.alert ? 'bg-amber-50' : 'opacity-40 grayscale'}" title="Alerte">⚠️</button>
+                        <input type="text" value="${esc(n.label != null ? n.label : n.e.label)}" placeholder="Intitulé" oninput="setBudgetCsvRowLabel(${i}, this.value)" class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-700 bg-white">
+                    </div>
                     <div class="flex gap-1.5 mt-1">
                         <select onchange="setBudgetCsvRowCategory(${i}, this.value)" class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white">
                             <option value="Fixe" ${n.category === 'Fixe' ? 'selected' : ''}>📌 Fixe</option>
@@ -8094,6 +8097,13 @@
                         </select>` : ''}
                     </div>
                 </div>`).join('') || '<div class="py-3 text-xs text-slate-400">Aucune nouvelle ligne.</div>';
+        }
+
+        function toggleBudgetCsvRowAlert(i) {
+            const n = window.budgetCsvPending && window.budgetCsvPending.news[i];
+            if (!n) return;
+            n.alert = !n.alert;
+            renderBudgetCsvRows();
         }
 
         function setBudgetCsvRowLabel(i, value) {
@@ -8182,10 +8192,11 @@
                     if (!line) fixeNoLine++;
                     window.budgetTransactions.push(Object.assign(
                         { id: seq++, date: n.e.date, type: 'depense', category: 'Fixe', label: (n.label !== n.e.label ? n.label : (line ? (line.label || n.e.label) : n.e.label)).trim(), amount: n.e.amount },
-                        line ? { fixeLineId: line.id } : {}
+                        line ? { fixeLineId: line.id } : {},
+                        n.alert ? { alert: true } : {}
                     ));
                 } else {
-                    window.budgetTransactions.push({ id: seq++, date: n.e.date, type: 'depense', category: n.category, label: (n.label != null ? n.label : n.e.label).trim(), amount: n.e.amount });
+                    window.budgetTransactions.push({ id: seq++, date: n.e.date, type: 'depense', category: n.category, label: (n.label != null ? n.label : n.e.label).trim(), amount: n.e.amount, ...(n.alert ? { alert: true } : {}) });
                     applyTransactionToVariableReel(n.category, n.e.amount, 1);
                 }
                 added++;
@@ -8213,6 +8224,15 @@
             const ids = new Set(toDelete.map(t => t.id));
             toDelete.forEach(t => applyTransactionToVariableReel(t.category, t.amount, -1));
             window.budgetTransactions = window.budgetTransactions.filter(t => !ids.has(t.id));
+            saveData();
+            renderBudget();
+        }
+
+        // Pose / retire l'alerte ⚠️ sur une transaction (affichée devant l'intitulé).
+        function toggleBudgetTxAlert(id) {
+            const tx = window.budgetTransactions.find(t => t.id === id);
+            if (!tx) return;
+            if (tx.alert) delete tx.alert; else tx.alert = true;
             saveData();
             renderBudget();
         }
@@ -9125,10 +9145,11 @@
                         <tr class="${borderClass} ${hatchClass}" data-tx-id="${t.id}" data-tx-date="${t.date}">
                             <td class="py-2 px-1 text-[11px] whitespace-nowrap">${canReorderTx ? '<span class="tx-drag-handle cursor-grab text-slate-300 hover:text-slate-500 mr-0.5 select-none" title="Glisser pour changer l\'ordre (dans la même journée)">⠿</span>' : ''}${new Date(t.date + 'T00:00:00').toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}</td>
                             <td class="py-2 px-1.5 truncate">${budgetCategoryTag(t.category)}</td>
-                            <td class="py-2 px-1.5 text-slate-500 truncate cursor-pointer" onclick="openEditTransactionOverlay(${t.id})" title="Touche pour modifier l'intitulé">${t.label || '—'}</td>
+                            <td class="py-2 px-1.5 text-slate-500 truncate cursor-pointer" onclick="openEditTransactionOverlay(${t.id})" title="Touche pour modifier l'intitulé">${t.alert ? '<span title="Alerte">⚠️</span> ' : ''}${t.label || '—'}</td>
                             <td class="py-2 px-1.5 text-right font-semibold whitespace-nowrap ${t.type === 'revenu' ? 'text-emerald-600' : (isPlannedCategoryTx(t) ? 'text-slate-400' : 'text-orange-400')}">${t.type === 'revenu' ? '+' : '-'}${formatEuro(t.amount)}</td>
                             <td class="py-2 px-1 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-0.5">
+                                    <button onclick="toggleBudgetTxAlert(${t.id})" class="p-0.5 text-xs leading-none ${t.alert ? '' : 'opacity-30 grayscale hover:opacity-100 hover:grayscale-0'}" title="${t.alert ? 'Retirer l\'alerte' : 'Mettre une alerte'}">⚠️</button>
                                     <button onclick="openEditTransactionOverlay(${t.id})" class="text-slate-400 hover:text-indigo-500 p-0.5 text-xs leading-none" title="Modifier">✎</button>
                                     <button onclick="deleteBudgetTransaction(${t.id})" class="text-slate-400 hover:text-rose-500 p-0.5 text-xs leading-none" title="Supprimer">🗑️</button>
                                 </div>
