@@ -2630,7 +2630,7 @@
         // --- GROUPE SPORT : réussite par jour et par semaine ---
         // Jour réussi = au moins une séance cochée ce jour-là.
         // Semaine réussie (lundi → dimanche) = au moins SPORT_WEEK_TARGET séances cochées en tout.
-        const SPORT_WEEK_TARGET = 4;
+        const SPORT_WEEK_TARGET = 3;
         function isSportGroupCategory(cat) { return /^\s*sport\s*$/i.test(String(cat || '')); }
         function renderSportGroupWeeks(catHabits, year, monthIndex) {
             const today = new Date(); today.setHours(0, 0, 0, 0);
