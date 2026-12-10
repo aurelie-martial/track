@@ -9092,7 +9092,16 @@
             // récemment ajoutées en premier (tri par date, puis par id de création en cas d'égalité).
             const tbody = document.getElementById('budget-transactions-tbody');
             if (tbody) {
-                const sorted = [...displayedTransactions].sort((a, b) => b.date.localeCompare(a.date) || (b.id - a.id));
+                // Même jour : l'ordre choisi à la main (champ "order", glisser-déposer sur ordinateur)
+                // passe en premier ; une transaction sans ordre (nouvelle) se place tout en haut du jour.
+                const sorted = [...displayedTransactions].sort((a, b) => {
+                    if (a.date !== b.date) return b.date.localeCompare(a.date);
+                    const ao = typeof a.order === 'number' ? a.order : -Infinity;
+                    const bo = typeof b.order === 'number' ? b.order : -Infinity;
+                    if (ao !== bo) return ao < bo ? -1 : 1;
+                    return b.id - a.id;
+                });
+                const canReorderTx = window.matchMedia && window.matchMedia('(pointer: fine)').matches && !window.budgetTxCategoryFilter;
                 if (sorted.length === 0) {
                     tbody.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-slate-400">${window.budgetTxCategoryFilter ? 'Aucune transaction pour cette catégorie ce mois-ci.' : 'Aucune transaction ce mois-ci.'}</td></tr>`;
                 } else {
@@ -9113,8 +9122,8 @@
                         const borderClass = idx === 0 ? '' : (dayChanged ? 'border-t-4 border-slate-600' : 'border-t border-slate-100');
                         const hatchClass = isPlannedCategoryTx(t) ? 'budget-tx-planned-hatch' : '';
                         return `
-                        <tr class="${borderClass} ${hatchClass}">
-                            <td class="py-2 px-1 text-[11px] whitespace-nowrap">${new Date(t.date + 'T00:00:00').toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}</td>
+                        <tr class="${borderClass} ${hatchClass}" data-tx-id="${t.id}" data-tx-date="${t.date}">
+                            <td class="py-2 px-1 text-[11px] whitespace-nowrap">${canReorderTx ? '<span class="tx-drag-handle cursor-grab text-slate-300 hover:text-slate-500 mr-0.5 select-none" title="Glisser pour changer l\'ordre (dans la même journée)">⠿</span>' : ''}${new Date(t.date + 'T00:00:00').toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}</td>
                             <td class="py-2 px-1.5 truncate">${budgetCategoryTag(t.category)}</td>
                             <td class="py-2 px-1.5 text-slate-500 truncate cursor-pointer" onclick="openEditTransactionOverlay(${t.id})" title="Touche pour modifier l'intitulé">${t.label || '—'}</td>
                             <td class="py-2 px-1.5 text-right font-semibold whitespace-nowrap ${t.type === 'revenu' ? 'text-emerald-600' : (isPlannedCategoryTx(t) ? 'text-slate-400' : 'text-orange-400')}">${t.type === 'revenu' ? '+' : '-'}${formatEuro(t.amount)}</td>
@@ -9127,6 +9136,31 @@
                         </tr>
                     `;
                     }).join('');
+                    // Glisser-déposer (ordinateur) : on peut réordonner les transactions d'une même
+                    // journée ; un déplacement vers un autre jour est annulé.
+                    if (window.budgetTxSortable) { window.budgetTxSortable.destroy(); window.budgetTxSortable = null; }
+                    if (canReorderTx && typeof Sortable !== 'undefined') {
+                        window.budgetTxSortable = Sortable.create(tbody, {
+                            animation: 150,
+                            ghostClass: 'opacity-40',
+                            handle: '.tx-drag-handle',
+                            onEnd: function () {
+                                const rows = Array.from(tbody.querySelectorAll('tr[data-tx-id]'));
+                                const before = sorted.map(t => t.date);
+                                const after = rows.map(r => r.dataset.txDate);
+                                if (before.some((d, i) => d !== after[i])) { renderBudget(); return; } // autre jour : annulé
+                                const posByDate = {};
+                                rows.forEach(r => {
+                                    const tx = window.budgetTransactions.find(t => String(t.id) === r.dataset.txId);
+                                    if (!tx) return;
+                                    posByDate[tx.date] = (posByDate[tx.date] || 0);
+                                    tx.order = posByDate[tx.date]++;
+                                });
+                                saveData();
+                                renderBudget();
+                            }
+                        });
+                    }
                 }
             }
 
