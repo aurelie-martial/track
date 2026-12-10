@@ -5425,8 +5425,16 @@
                 </div>`);
             }
             const mealsHtml = card('🍳 Au menu', 'text-amber-600',
-                `<div class="flex overflow-x-auto snap-x snap-mandatory gap-2 -mx-1 px-1" style="scrollbar-width:none;-webkit-overflow-scrolling:touch">${mealSlides.join('')}</div>
-                 <div class="mt-2 text-[10px] text-slate-300 text-right">Glisse pour voir les jours suivants ›</div>`, 'meals');
+                `<div class="flex justify-end gap-1.5 -mt-7 mb-2">
+                    <button type="button" aria-label="Jour précédent" onclick="event.stopPropagation();const sc=document.getElementById('dash-meals-scroll');sc.scrollBy({left:-sc.clientWidth,behavior:'smooth'})" class="w-7 h-7 rounded-full bg-amber-50 text-amber-700 font-bold leading-none">‹</button>
+                    <button type="button" aria-label="Jour suivant" onclick="event.stopPropagation();const sc=document.getElementById('dash-meals-scroll');sc.scrollBy({left:sc.clientWidth,behavior:'smooth'})" class="w-7 h-7 rounded-full bg-amber-50 text-amber-700 font-bold leading-none">›</button>
+                 </div>
+                 <div id="dash-meals-scroll" class="flex overflow-x-auto snap-x snap-mandatory gap-2 -mx-1 px-1" style="scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior-x:contain"
+                      ontouchstart="this._sx=event.touches[0].clientX;this._sy=event.touches[0].clientY;this._moved=false"
+                      ontouchmove="if(Math.abs(event.touches[0].clientX-this._sx)>6||Math.abs(event.touches[0].clientY-this._sy)>6)this._moved=true"
+                      onscroll="this._moved=true;clearTimeout(this._t);this._t=setTimeout(()=>{this._moved=false},350)"
+                      onclick="if(this._moved){event.stopPropagation();event.preventDefault();this._moved=false;}">${mealSlides.join('')}</div>
+                 <div class="mt-2 text-[10px] text-slate-300 text-right">Glisse ou touche ‹ › pour voir les autres jours</div>`, 'meals');
 
             // Sport du jour
             const sportNote = (window.sportWeekPlans[todayISO] || '').trim();
