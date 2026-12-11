@@ -5489,7 +5489,7 @@
             const sportTodayInner = (sportNote || sportPhoto)
                 ? `${sportBody}
                    <div class="mt-2 text-xs font-semibold ${sportDone ? 'text-emerald-600' : 'text-slate-400'}">${sportDone ? '✓ Séance faite' : 'Séance à faire'}</div>`
-                : `<div class="text-sm text-slate-600">🛌 Jour de repos</div>`;
+                : `<div class="text-sm text-slate-600">😴 Jour de repos</div>`;
 
             // Poids : dernière mesure + écart avec la précédente
             const measures = [...window.sportMeasurements].filter(m => m.weight !== undefined && m.weight !== null && m.weight !== '')
@@ -5569,7 +5569,7 @@
             const habitsHtml = card('🌱 Habitudes du jour', 'text-emerald-600', habitsContent, 'habits');
 
             // Carte Sport unique : séances faites cette semaine (n/objectif, de rouge à vert), séance du
-            // jour, et la semaine en 7 pastilles (photo de la séance prévue, ✓ si faite, 🛌 sinon).
+            // jour, et la semaine en 7 pastilles (photo de la séance prévue, ✓ si faite, 😴 sinon).
             const sportHabitsAll = (window.habits || []).filter(h => isSportGroupCategory(h.category));
             const mondayOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate());
             mondayOfWeek.setDate(mondayOfWeek.getDate() - ((mondayOfWeek.getDay() + 6) % 7));
@@ -5597,7 +5597,7 @@
             const sportDots = `<div class="flex justify-between mt-3">${sportDays.map(d => `
                 <div class="flex flex-col items-center gap-1">
                     <div class="relative w-9 h-9">
-                        <div class="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center ${d.planned && d.visual ? '' : 'bg-slate-100'} ${d.sessions ? 'ring-2 ring-emerald-500' : (d.today ? 'ring-2 ring-indigo-300' : '')}">${d.planned && d.visual ? d.visual : (d.planned ? '<span class="text-sm">💪</span>' : '<span class="text-base">🛌</span>')}</div>
+                        <div class="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center ${d.planned && d.visual ? '' : 'bg-slate-100'} ${d.sessions ? 'ring-2 ring-emerald-500' : (d.today ? 'ring-2 ring-indigo-300' : '')}">${d.planned && d.visual ? d.visual : (d.planned ? '<span class="text-sm">💪</span>' : '<span class="text-base">😴</span>')}</div>
                         ${d.sessions ? `<span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] font-black flex items-center justify-center leading-none">${d.sessions > 1 ? d.sessions : '✓'}</span>` : ''}
                     </div>
                     <span class="text-[10px] font-semibold ${d.today ? 'text-indigo-600' : 'text-slate-400'}">${d.label}</span>
@@ -5903,6 +5903,22 @@
                         <path d="M78 56 L70 67 L55 70"/>
                     </g>
                     <circle cx="89" cy="26" r="7" fill="#0f766e"/>
+                </svg>`
+            },
+            {
+                label: 'Renfo',
+                pattern: /\b(renfo|renforcement|muscu|musculation)\b/i,
+                svg: `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg" class="w-full h-full" role="img" aria-label="Renfo" preserveAspectRatio="xMidYMid slice">
+                    <defs><linearGradient id="renfoBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ede9fe"/><stop offset="1" stop-color="#fce7f3"/></linearGradient></defs>
+                    <rect width="160" height="90" fill="url(#renfoBg)"/>
+                    <rect y="74" width="160" height="16" fill="#ddd6fe"/>
+                    <g transform="rotate(-12 80 45)">
+                        <rect x="42" y="42" width="76" height="6" rx="3" fill="#94a3b8"/>
+                        <rect x="34" y="24" width="10" height="42" rx="3" fill="#334155"/>
+                        <rect x="116" y="24" width="10" height="42" rx="3" fill="#334155"/>
+                        <rect x="25" y="31" width="9" height="28" rx="3" fill="#475569"/>
+                        <rect x="126" y="31" width="9" height="28" rx="3" fill="#475569"/>
+                    </g>
                 </svg>`
             }
         ];
