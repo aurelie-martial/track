@@ -1591,7 +1591,7 @@
     <!-- FIREBASE AUTH & FIRESTORE LOGIC -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getFirestore, doc, onSnapshot, setDoc, updateDoc, getDocFromServer, getDoc, getDocs, collection, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getFirestore, initializeFirestore, doc, onSnapshot, setDoc, updateDoc, getDocFromServer, getDoc, getDocs, collection, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
         import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         import { getMessaging, getToken } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging.js";
         import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-functions.js";
@@ -1640,7 +1640,9 @@
                 alert("⚠️ Activation impossible : " + err.message);
             }
         };
-        const db = getFirestore(app);
+        // Repli automatique en « long polling » : sur iPhone / app installée, la connexion temps réel
+        // (WebChannel) se bloque parfois en silence et les données n'arrivent pas avant un rechargement.
+        const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
         const auth = getAuth(app);
         const functionsInstance = getFunctions(app); // région par défaut us-central1 (adapte si tu as déployé ailleurs)
         const provider = new GoogleAuthProvider();
@@ -1668,7 +1670,7 @@
             measurementId: "G-800HW2EDWM"
         };
         const appJkme = initializeApp(firebaseConfigJkme, 'jkmeAgendaApp');
-        const dbJkme = getFirestore(appJkme);
+        const dbJkme = initializeFirestore(appJkme, { experimentalAutoDetectLongPolling: true });
         const authJkme = getAuth(appJkme);
         const providerJkme = new GoogleAuthProvider();
 
@@ -1801,7 +1803,8 @@
                     (err) => console.warn("Écoute du statut Withings indisponible :", err)
                 );
 
-                unsubscribeSnapshot = onSnapshot(currentUserDocRef, (docSnap) => {
+                window.__userDataLoaded = false;
+                const handleUserSnapshot = (docSnap) => {
                     // Important : on ignore l'écho local d'une écriture qu'on vient de faire
                     // nous-même (hasPendingWrites === true, avant confirmation par le serveur).
                     // Firestore déclenche ce callback quasi instantanément après CHAQUE saveData(),
@@ -1877,18 +1880,14 @@
                             });
                         }
 
-                        renderHabits();
-                        renderTodos();
-                        renderRecipes();
-                        renderMealPlanner();
-                        renderSportWeekPlanner();
-                        renderPlanGoals();
-                        renderAgenda();
-                        renderSport();
-                        renderBudget();
-                        if (document.getElementById('dashboard').classList.contains('active')) renderDashboard();
-                        refreshBudgetCategoryOptions();
-                        maybeRunDailyBackup();
+                        window.__userDataLoaded = true;
+                        // Chaque affichage est protégé : si l'un plante (donnée inattendue), les autres
+                        // et le tableau de bord s'affichent quand même.
+                        [renderHabits, renderTodos, renderRecipes, renderMealPlanner, renderSportWeekPlanner,
+                         renderPlanGoals, renderAgenda, renderSport, renderBudget,
+                         () => { if (document.getElementById('dashboard').classList.contains('active')) renderDashboard(); },
+                         refreshBudgetCategoryOptions, maybeRunDailyBackup
+                        ].forEach(fn => { try { fn(); } catch (err) { console.error("Affichage interrompu :", err); } });
                     } else if (!docSnap.metadata.fromCache) {
                         // Garde-fou anti-perte de données : le 2 sept. 2026, un "docSnap.exists() === false"
                         // passager (souci réseau/cache au premier chargement) a fait écraser silencieusement
@@ -1913,7 +1912,25 @@
                     }
                     // Si docSnap.metadata.fromCache est true ici, on ignore silencieusement : ce n'est
                     // qu'une réponse locale en attendant la confirmation du serveur juste après.
-                });
+                };
+
+                const subscribeUserDoc = () => {
+                    if (unsubscribeSnapshot) unsubscribeSnapshot();
+                    unsubscribeSnapshot = onSnapshot(currentUserDocRef, handleUserSnapshot, (err) => {
+                        console.warn("Écoute des données interrompue, nouvelle tentative :", err);
+                        setTimeout(() => { if (currentUserDocRef) subscribeUserDoc(); }, 4000);
+                    });
+                };
+                subscribeUserDoc();
+                // Filet de sécurité : si rien n'est arrivé au bout de quelques secondes (connexion
+                // bloquée), on va chercher les données directement auprès du serveur.
+                const forceFetchUserDoc = () => {
+                    if (!currentUserDocRef) return;
+                    getDocFromServer(currentUserDocRef).then(handleUserSnapshot).catch(err => console.warn("Chargement direct impossible :", err));
+                };
+                setTimeout(() => { if (!window.__userDataLoaded) forceFetchUserDoc(); }, 6000);
+                setTimeout(() => { if (!window.__userDataLoaded) forceFetchUserDoc(); }, 15000);
+                window.__refreshUserDataFromServer = forceFetchUserDoc;
 
             } else {
                 // Utilisateur non connecté
@@ -1931,6 +1948,17 @@
                 dailyBackupChecked = false;
                 window.withingsStatus = null;
             }
+        });
+
+        // Retour dans l'app après une pause (iPhone : l'app est suspendue en arrière-plan et la
+        // connexion temps réel peut être restée bloquée) : on recharge les données depuis le serveur.
+        let hiddenAt = 0;
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+            if (hiddenAt && Date.now() - hiddenAt > 20000 && typeof window.__refreshUserDataFromServer === 'function') {
+                window.__refreshUserDataFromServer();
+            }
+            hiddenAt = 0;
         });
 
         // Migration one-shot des événements déjà présents dans l'ancien document principal
@@ -5392,6 +5420,12 @@
         function renderDashboard() {
             const body = document.getElementById('dashboard-body');
             if (!body) return;
+            // Tant que les données ne sont pas arrivées, on l'indique au lieu d'afficher des cartes vides
+            // qui laissent croire que tout a disparu (mode hors ligne, démo ou tests : on affiche quand même).
+            if (window.__userDataLoaded === false) {
+                body.innerHTML = `<div class="col-span-full text-center py-10 text-sm text-slate-400">⏳ Chargement de tes données…</div>`;
+                return;
+            }
             const esc = escapeMealText;
             const now = new Date();
             const todayISO = formatDateISO(now);
@@ -5412,7 +5446,7 @@
                 const unknown = !!plan[field + 'Unknown'];
                 const text = unknown ? (m.note || 'Repas incertain') : m.texte.trim();
                 return `<div class="text-sm"><span class="text-[10px] font-semibold text-slate-400 uppercase mr-1">${label}</span>` +
-                    (text ? `<span class="text-slate-700 whitespace-pre-line">${esc(text)}</span>` : `<span class="text-slate-300">Non prévu</span>`) + `</div>`;
+                    (text ? `<span class="text-slate-700">${esc(text.replace(/\s*\n+\s*/g, ' '))}</span>` : `<span class="text-slate-300">Non prévu</span>`) + `</div>`;
             };
             const mealSlides = [];
             for (let i = 0; i < 7; i++) {
@@ -5433,8 +5467,7 @@
                       ontouchstart="this._sx=event.touches[0].clientX;this._sy=event.touches[0].clientY;this._moved=false"
                       ontouchmove="if(Math.abs(event.touches[0].clientX-this._sx)>6||Math.abs(event.touches[0].clientY-this._sy)>6)this._moved=true"
                       onscroll="this._moved=true;clearTimeout(this._t);this._t=setTimeout(()=>{this._moved=false},350)"
-                      onclick="if(this._moved){event.stopPropagation();event.preventDefault();this._moved=false;}">${mealSlides.join('')}</div>
-                 <div class="mt-2 text-[10px] text-slate-300 text-right">Glisse ou touche ‹ › pour voir les autres jours</div>`, 'meals');
+                      onclick="if(this._moved){event.stopPropagation();event.preventDefault();this._moved=false;}">${mealSlides.join('')}</div>`, 'meals');
 
             // Sport du jour
             const sportNote = (window.sportWeekPlans[todayISO] || '').trim();
@@ -5448,9 +5481,9 @@
             // Pour un run, pas de lien vers Grity (la séance se fait sans l'app) : on affiche juste la séance.
             const isRunToday = !!(getSportDefaultVisual(sportNote) && getSportDefaultVisual(sportNote).label === 'Run');
             const sportBody = isRunToday
-                ? `<div class="block rounded-lg">${sportVisual}<div class="text-sm text-slate-700 whitespace-pre-line">${esc(sportNote)}</div></div>`
+                ? `<div class="block rounded-lg">${sportVisual}<div class="text-sm text-slate-700">${esc(sportNote.replace(/\s*\n+\s*/g, ' '))}</div></div>`
                 : `<a href="${GRITY_OPEN_URL}" onclick="event.stopPropagation()" class="block rounded-lg" title="Ouvrir Grity">
-                       ${sportVisual}<div class="text-sm text-slate-700 whitespace-pre-line">${esc(sportNote)}</div>
+                       ${sportVisual}<div class="text-sm text-slate-700">${esc(sportNote.replace(/\s*\n+\s*/g, ' '))}</div>
                        <div class="mt-1 text-[11px] font-semibold text-emerald-600">↗ Ouvrir Grity</div>
                    </a>`;
             const sportTodayInner = (sportNote || sportPhoto)
@@ -5484,7 +5517,8 @@
                 let payday = new Date(now.getFullYear(), now.getMonth(), 20);
                 if (today0.getDate() > 20) payday = new Date(payday.getFullYear(), payday.getMonth() + 1, 20);
                 const days = Math.round((payday - today0) / 86400000);
-                budgetContent = `<div class="text-2xl font-extrabold ${restant < 0 ? 'text-rose-600' : 'text-slate-800'}">${formatEuro(restant)}</div>
+                const alertCount = (window.budgetTransactions || []).filter(t => t.alert && isDateInBudgetPeriod(t.date, getBudgetPeriodAnchor())).length;
+                budgetContent = `<div class="flex items-center gap-2"><div class="text-2xl font-extrabold ${restant < 0 ? 'text-rose-600' : 'text-slate-800'}">${formatEuro(restant)}</div>${alertCount ? `<span class="text-xl leading-none" title="${alertCount} alerte${alertCount > 1 ? 's' : ''} dans le budget">⚠️</span>` : ''}</div>
                     <div class="text-[11px] text-slate-400 mt-0.5">${days === 0 ? 'Paie aujourd\'hui !' : `Prochaine paie dans ${days} j`}</div>`;
             } catch (e) {
                 budgetContent = `<div class="text-sm text-slate-300">Indisponible</div>`;
