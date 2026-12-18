@@ -5843,9 +5843,19 @@
                     getMealElements(normalizeMeal(plan[f]).texte).forEach(e => used.add(e));
                 });
             }
-            const pick = pickMealWithoutRepeat(shuffleArray(pool).filter(m => isMealAllowedOn(m, dateStr)), used);
+            // On écarte le plat déjà présent dans ce créneau : sinon, une fois la semaine remplie, c'est le
+            // seul sans élément répété et l'ampoule le remet à chaque clic.
+            const currentKey = getMealKey(normalizeMeal((window.mealPlans[dateStr] || {})[field]).texte);
+            const candidates = shuffleArray(pool).filter(m => isMealAllowedOn(m, dateStr) && (!currentKey || getMealKey(m.texte) !== currentKey));
+            // Idéalement un plat sans aucun élément déjà utilisé cette semaine ; à défaut, celui qui en
+            // répète le moins (le mélange départage les égalités au hasard).
+            let pick = pickMealWithoutRepeat(candidates, used);
+            if (!pick && candidates.length) {
+                const repeats = m => getMealElements(m.texte).filter(e => used.has(e)).length;
+                pick = candidates.reduce((best, m) => repeats(m) < repeats(best) ? m : best);
+            }
             if (!pick) {
-                alert("Aucun repas déjà saisi ne peut être ajouté sans répéter un élément de cette semaine.");
+                alert("Aucun autre repas déjà saisi ne peut être proposé pour ce créneau.");
                 return;
             }
 
