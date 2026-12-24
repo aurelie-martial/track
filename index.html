@@ -5686,7 +5686,17 @@
                    <div class="text-xs ${todoTasks ? 'text-slate-500' : 'font-semibold text-emerald-600'} mt-1.5">${todoTasks ? `${todoTasks} tâche${todoTasks > 1 ? 's' : ''} à faire` : '🎉 Plus rien à faire !'}</div>`
                 : `<div class="text-sm text-slate-300">Aucune tâche</div>`, 'todo');
 
-            body.innerHTML = mealsHtml + sportHtml + weightHtml + budgetHtml + habitsHtml + moodHtml + todoHtml;
+            // Ordinateur : les trois petites cartes en bandeau, puis trois colonnes indépendantes (aucune
+            // carte n'est étirée à la hauteur de sa voisine). Téléphone / tablette : « contents » efface
+            // les colonnes et « order » garde l'ordre habituel.
+            const cell = (order, html) => `<div class="${order} [&>div]:h-full">${html}</div>`;
+            const column = html => `<div class="contents lg:flex lg:flex-col lg:gap-4">${html}</div>`;
+            body.innerHTML = `<div class="contents lg:grid lg:grid-cols-3 lg:col-span-3 lg:gap-4">
+                    ${cell('max-lg:order-3', weightHtml)}${cell('max-lg:order-4', budgetHtml)}${cell('max-lg:order-7', todoHtml)}
+                </div>`
+                + column(cell('max-lg:order-1', mealsHtml) + cell('max-lg:order-5', habitsHtml))
+                + column(cell('max-lg:order-2', sportHtml))
+                + column(cell('max-lg:order-6', moodHtml));
         }
 
         function closeNotifModal() {
