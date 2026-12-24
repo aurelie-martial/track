@@ -19,7 +19,7 @@ exports.menuDuJour = onSchedule({ schedule: '0 * * * *', timeZone: 'Europe/Paris
     if (!settings.enabled || !(settings.tokens || []).length) return;
 
     const messages = [];
-    const menu = settings.hour === hour && composeMenu(data.mealPlans, date);
+    const menu = settings.menu !== false && settings.hour === hour && composeMenu(data.mealPlans, date);
     if (menu) messages.push({ tag: 'menu-du-jour', title: '🍳 Au menu aujourd\'hui', body: menu });
     if (settings.reminder !== false && (settings.reminderHour ?? 20) === hour) {
         messages.push({ tag: 'rappel-tracker', title: '📝 Ton tracker', body: 'Pense à remplir ta journée.' });

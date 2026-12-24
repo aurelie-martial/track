@@ -1266,7 +1266,10 @@
                     <p id="menu-notif-detail" class="text-xs"></p>
                 </div>
             </div>
-            <label class="flex items-center justify-between text-sm text-slate-600">Menu du jour à <select id="menu-notif-hour" onchange="setMenuNotifHour(this.value)" class="px-2 py-1 rounded-lg border border-slate-200 bg-white"></select></label>
+            <div class="flex items-center justify-between text-sm text-slate-600">
+                <label class="flex items-center gap-2"><input type="checkbox" id="menu-notif-menu" onchange="setReminderNotif({ menu: this.checked })"> Menu du jour</label>
+                <select id="menu-notif-hour" aria-label="Heure du menu du jour" onchange="setMenuNotifHour(this.value)" class="px-2 py-1 rounded-lg border border-slate-200 bg-white"></select>
+            </div>
             <div class="flex items-center justify-between text-sm text-slate-600">
                 <label class="flex items-center gap-2"><input type="checkbox" id="menu-notif-reminder" onchange="setReminderNotif({ reminder: this.checked })"> Rappel « remplir le tracker »</label>
                 <select id="menu-notif-reminder-hour" aria-label="Heure du rappel" onchange="setReminderNotif({ reminderHour: Number(this.value) })" class="px-2 py-1 rounded-lg border border-slate-200 bg-white"></select>
@@ -5348,6 +5351,7 @@
                 for (let h = 5; h <= 23; h++) reminderSelect.add(new Option(`${h} h`, h));
             }
             select.value = window.menuNotif.hour;
+            document.getElementById('menu-notif-menu').checked = window.menuNotif.menu !== false;
             document.getElementById('menu-notif-reminder').checked = window.menuNotif.reminder !== false;
             reminderSelect.value = window.menuNotif.reminderHour ?? 20;
             const on = window.menuNotif.enabled;
