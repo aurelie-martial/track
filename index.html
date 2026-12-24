@@ -1259,12 +1259,18 @@
                 <button type="button" onclick="closeNotifModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none" aria-label="Fermer">×</button>
             </div>
             <p class="text-sm text-slate-600">Recevoir chaque jour le menu « Au menu aujourd'hui ».</p>
-            <div class="flex flex-wrap items-center gap-3">
-                <label class="text-xs text-slate-500">à <select id="menu-notif-hour" onchange="setMenuNotifHour(this.value)" class="px-2 py-1 rounded-lg border border-slate-200 bg-white"></select></label>
-                <button type="button" onclick="enableMenuNotif()" class="px-3 py-1.5 bg-white hover:bg-amber-50 border border-amber-200 text-amber-600 rounded-lg text-xs font-semibold">Activer sur cet appareil</button>
-                <button type="button" id="menu-notif-off" onclick="disableMenuNotif()" class="hidden text-xs font-semibold text-slate-400 hover:text-rose-500 underline">Désactiver</button>
-                <span id="menu-notif-status" class="text-xs text-slate-400"></span>
+            <div id="menu-notif-card" class="rounded-xl border p-3 flex items-center gap-3">
+                <span id="menu-notif-icon" class="text-2xl" aria-hidden="true"></span>
+                <div>
+                    <p id="menu-notif-status" class="font-bold text-base" role="status"></p>
+                    <p id="menu-notif-detail" class="text-xs"></p>
+                </div>
             </div>
+            <label class="flex items-center justify-between text-sm text-slate-600">Heure d'envoi <select id="menu-notif-hour" onchange="setMenuNotifHour(this.value)" class="px-2 py-1 rounded-lg border border-slate-200 bg-white"></select></label>
+            <button type="button" id="menu-notif-on" onclick="enableMenuNotif()" class="w-full px-3 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold">Activer les notifications</button>
+            <button type="button" id="menu-notif-off" onclick="disableMenuNotif()" class="hidden w-full px-3 py-2.5 bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 rounded-lg text-sm font-semibold">Désactiver les notifications</button>
+            <button type="button" id="menu-notif-renew" onclick="enableMenuNotif()" class="hidden w-full text-xs text-slate-500 underline">Rien reçu ? Réenregistrer cet appareil</button>
+            <p class="text-xs text-slate-400">Aucune notification les jours sans repas inscrit.</p>
         </div>
     </div>
 
@@ -5334,8 +5340,21 @@
                 for (let h = 5; h <= 21; h++) select.add(new Option(`${h} h`, h));
             }
             select.value = window.menuNotif.hour;
-            document.getElementById('menu-notif-off').classList.toggle('hidden', !window.menuNotif.enabled);
-            document.getElementById('menu-notif-status').innerText = window.menuNotif.enabled ? 'Activée' : 'Désactivée';
+            const on = window.menuNotif.enabled;
+            // « Activées » vaut pour le compte : cet appareil peut ne pas avoir l'autorisation.
+            const allowedHere = 'Notification' in window && Notification.permission === 'granted';
+            const [icon, title, detail, colors] = !on
+                ? ['🔕', 'Désactivées', 'Tu ne recevras rien.', 'bg-slate-100 border-slate-300 text-slate-600']
+                : allowedHere
+                    ? ['🔔', 'Activées', `Envoi chaque jour à ${window.menuNotif.hour} h.`, 'bg-emerald-50 border-emerald-300 text-emerald-800']
+                    : ['⚠️', 'Pas actives sur cet appareil', 'Elles sont activées sur ton compte : touche « Activer » pour les recevoir ici aussi.', 'bg-amber-50 border-amber-300 text-amber-800'];
+            document.getElementById('menu-notif-card').className = `rounded-xl border p-3 flex items-center gap-3 ${colors}`;
+            document.getElementById('menu-notif-icon').innerText = icon;
+            document.getElementById('menu-notif-status').innerText = title;
+            document.getElementById('menu-notif-detail').innerText = detail;
+            document.getElementById('menu-notif-on').classList.toggle('hidden', on && allowedHere);
+            document.getElementById('menu-notif-off').classList.toggle('hidden', !on);
+            document.getElementById('menu-notif-renew').classList.toggle('hidden', !(on && allowedHere));
         }
 
         function openNotifModal() {
@@ -5662,6 +5681,7 @@
         function setMenuNotifHour(value) {
             window.menuNotif = { ...window.menuNotif, hour: Number(value) };
             saveData();
+            updateMenuNotifBox();
         }
 
         function disableMenuNotif() {
