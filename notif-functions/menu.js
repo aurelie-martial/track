@@ -23,7 +23,7 @@ function composeMenu(mealPlans, date) {
         .map(([label, field]) => [label, mealText(plan, field)])
         .filter(([, text]) => text)
         .map(([label, text]) => `${label} : ${text}`);
-    return lines.length ? lines.join(' · ') : null;
+    return lines.length ? lines.join('\n') : null;
 }
 
 module.exports = { parisNow, composeMenu };

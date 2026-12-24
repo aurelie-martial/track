@@ -1258,7 +1258,7 @@
                 <h3 class="font-bold text-slate-800 text-lg">Notifications</h3>
                 <button type="button" onclick="closeNotifModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none" aria-label="Fermer">×</button>
             </div>
-            <p class="text-sm text-slate-600">Recevoir chaque jour le menu « Au menu aujourd'hui ».</p>
+            <p class="text-sm text-slate-600">Le menu du jour et le rappel du soir.</p>
             <div id="menu-notif-card" class="rounded-xl border p-3 flex items-center gap-3">
                 <span id="menu-notif-icon" class="text-2xl" aria-hidden="true"></span>
                 <div>
@@ -1266,11 +1266,15 @@
                     <p id="menu-notif-detail" class="text-xs"></p>
                 </div>
             </div>
-            <label class="flex items-center justify-between text-sm text-slate-600">Heure d'envoi <select id="menu-notif-hour" onchange="setMenuNotifHour(this.value)" class="px-2 py-1 rounded-lg border border-slate-200 bg-white"></select></label>
+            <label class="flex items-center justify-between text-sm text-slate-600">Menu du jour à <select id="menu-notif-hour" onchange="setMenuNotifHour(this.value)" class="px-2 py-1 rounded-lg border border-slate-200 bg-white"></select></label>
+            <div class="flex items-center justify-between text-sm text-slate-600">
+                <label class="flex items-center gap-2"><input type="checkbox" id="menu-notif-reminder" onchange="setReminderNotif({ reminder: this.checked })"> Rappel « remplir le tracker »</label>
+                <select id="menu-notif-reminder-hour" aria-label="Heure du rappel" onchange="setReminderNotif({ reminderHour: Number(this.value) })" class="px-2 py-1 rounded-lg border border-slate-200 bg-white"></select>
+            </div>
             <button type="button" id="menu-notif-on" onclick="enableMenuNotif()" class="w-full px-3 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold">Activer les notifications</button>
             <button type="button" id="menu-notif-off" onclick="disableMenuNotif()" class="hidden w-full px-3 py-2.5 bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 rounded-lg text-sm font-semibold">Désactiver les notifications</button>
             <button type="button" id="menu-notif-renew" onclick="enableMenuNotif()" class="hidden w-full text-xs text-slate-500 underline">Rien reçu ? Réenregistrer cet appareil</button>
-            <p class="text-xs text-slate-400">Aucune notification les jours sans repas inscrit.</p>
+            <p class="text-xs text-slate-400">Pas de notification de menu les jours sans repas inscrit.</p>
         </div>
     </div>
 
@@ -5339,14 +5343,20 @@
             if (!select.options.length) {
                 for (let h = 5; h <= 21; h++) select.add(new Option(`${h} h`, h));
             }
+            const reminderSelect = document.getElementById('menu-notif-reminder-hour');
+            if (!reminderSelect.options.length) {
+                for (let h = 5; h <= 23; h++) reminderSelect.add(new Option(`${h} h`, h));
+            }
             select.value = window.menuNotif.hour;
+            document.getElementById('menu-notif-reminder').checked = window.menuNotif.reminder !== false;
+            reminderSelect.value = window.menuNotif.reminderHour ?? 20;
             const on = window.menuNotif.enabled;
             // « Activées » vaut pour le compte : cet appareil peut ne pas avoir l'autorisation.
             const allowedHere = 'Notification' in window && Notification.permission === 'granted';
             const [icon, title, detail, colors] = !on
                 ? ['🔕', 'Désactivées', 'Tu ne recevras rien.', 'bg-slate-100 border-slate-300 text-slate-600']
                 : allowedHere
-                    ? ['🔔', 'Activées', `Envoi chaque jour à ${window.menuNotif.hour} h.`, 'bg-emerald-50 border-emerald-300 text-emerald-800']
+                    ? ['🔔', 'Activées', 'Tu les recevras aux heures choisies.', 'bg-emerald-50 border-emerald-300 text-emerald-800']
                     : ['⚠️', 'Pas actives sur cet appareil', 'Elles sont activées sur ton compte : touche « Activer » pour les recevoir ici aussi.', 'bg-amber-50 border-amber-300 text-amber-800'];
             document.getElementById('menu-notif-card').className = `rounded-xl border p-3 flex items-center gap-3 ${colors}`;
             document.getElementById('menu-notif-icon').innerText = icon;
@@ -5682,6 +5692,11 @@
             window.menuNotif = { ...window.menuNotif, hour: Number(value) };
             saveData();
             updateMenuNotifBox();
+        }
+
+        function setReminderNotif(change) {
+            window.menuNotif = { ...window.menuNotif, ...change };
+            saveData();
         }
 
         function disableMenuNotif() {
