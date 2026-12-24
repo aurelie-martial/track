@@ -5599,7 +5599,6 @@
 
             // Carte Sport unique : séances faites cette semaine (n/objectif, de rouge à vert), séance du
             // jour, et la semaine en 7 pastilles (photo de la séance prévue, ✓ si faite, 😴 sinon).
-            const sportHabitsAll = (window.habits || []).filter(h => isSportGroupCategory(h.category));
             const mondayOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate());
             mondayOfWeek.setDate(mondayOfWeek.getDate() - ((mondayOfWeek.getDay() + 6) % 7));
             const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -5609,9 +5608,11 @@
                 const day = new Date(mondayOfWeek); day.setDate(mondayOfWeek.getDate() + i);
                 const k = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`;
                 const iso = formatDateISO(day);
-                const habitDone = (window.habitRestDays && window.habitRestDays[k]) ? 0 : sportHabitsAll.filter(h => h.history[k] === true).length;
-                const plannerDone = isSportDayDone(iso);
-                const sessions = habitDone + (habitDone === 0 && plannerDone ? 1 : 0);
+                // Seules les séances prévues au semainier comptent (pas les autres activités ni les
+                // habitudes cochées un jour sans séance prévue).
+                const plan = (window.sportWeekPlans[iso] || '').trim();
+                const hasSession = !!(plan || window.sportWeekPhotos[iso]) && !/repos|😴/i.test(plan);
+                const sessions = hasSession && isSportDayDone(iso) ? 1 : 0;
                 sportSessions += sessions;
                 const note = (window.sportWeekPlans[iso] || '').trim();
                 const photo = window.sportWeekPhotos[iso];
