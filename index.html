@@ -2680,7 +2680,7 @@
             const start = new Date(first);
             start.setDate(first.getDate() - ((first.getDay() + 6) % 7)); // lundi de la 1re semaine
             let chips = '';
-            let okWeeks = 0, doneWeeks = 0;
+            let okWeeks = 0, weekNumber = 0;
             for (let ws = new Date(start); ws <= last; ws.setDate(ws.getDate() + 7)) {
                 let sessions = 0;
                 for (let i = 0; i < 7; i++) {
@@ -2693,14 +2693,18 @@
                 const ok = sessions >= SPORT_WEEK_TARGET;
                 const over = we < today;
                 if (ok) okWeeks++;
-                if (ok || over) doneWeeks++;
-                const cls = ok ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
-                    : (over ? 'bg-rose-50 text-rose-500 border-rose-200' : 'bg-slate-50 text-slate-500 border-slate-200');
-                chips += `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${cls}" title="Semaine du ${ws.getDate()}/${ws.getMonth() + 1}">${ws.getDate()}/${ws.getMonth() + 1} · ${sessions}/${SPORT_WEEK_TARGET}${ok ? ' ✓' : ''}</span>`;
+                const cls = ok ? 'bg-emerald-500 text-white border-emerald-500'
+                    : (over ? 'bg-rose-50 text-rose-500 border-rose-200'
+                    : (ws <= today ? 'bg-white text-slate-700 border-indigo-300' : 'bg-slate-50 text-slate-300 border-slate-100'));
+                weekNumber++;
+                chips += `<div class="flex-1 rounded-xl border py-2 text-center ${cls}" title="Du ${ws.getDate()}/${ws.getMonth() + 1} au ${we.getDate()}/${we.getMonth() + 1} : ${sessions} séance${sessions > 1 ? 's' : ''}">
+                        <div class="text-[11px] font-bold opacity-80">S${weekNumber}</div>
+                        <div class="text-base font-extrabold leading-tight">${ok ? '✓' : (ws > today ? '·' : `${sessions}/${SPORT_WEEK_TARGET}`)}</div>
+                    </div>`;
             }
             return `<div class="px-4 pb-3 pt-3 border-t border-slate-100">
-                <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wide mb-2">Semaines (objectif ${SPORT_WEEK_TARGET} séances) — ${okWeeks} réussie(s)</div>
-                <div class="flex flex-wrap gap-1.5">${chips}</div>
+                <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wide mb-2">Objectif ${SPORT_WEEK_TARGET} séances / semaine — ${okWeeks} réussie${okWeeks > 1 ? 's' : ''}</div>
+                <div class="flex gap-1.5 max-w-md">${chips}</div>
             </div>`;
         }
 
