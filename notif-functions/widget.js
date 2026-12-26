@@ -1,5 +1,7 @@
 // Règles du widget « Habitudes du jour » : mêmes règles que la carte du tableau de bord, Sport inclus.
-// Sans dépendance, pour pouvoir être testées seules.
+// Sans dépendance externe, pour pouvoir être testées seules.
+const { mealText } = require('./menu');
+
 function todayKeys(now = new Date()) {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
         timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit'
@@ -39,4 +41,25 @@ function applyTick(data, t, id, done) {
     });
 }
 
-module.exports = { todayKeys, todayList, applyTick };
+// Résumé du jour : mêmes comptes que le tableau de bord (habitudes hors Sport), séance et repas.
+function daySummary(data, t) {
+    const list = todayList(data, t);
+    const others = list.habits.filter(h => !/^\s*sport\s*$/i.test(h.category));
+    const plan = String((data.sportWeekPlans || {})[t.iso] || '').trim();
+    const planned = !!(plan || (data.sportWeekPhotos || {})[t.iso]) && !/repos|😴/i.test(plan);
+    const manual = (data.sportWeekDone || {})[t.iso];
+    const done = planned && (manual === true || (manual !== false && (data.sportActivities || []).some(a => a.date === t.iso)));
+    const meals = (data.mealPlans || {})[t.iso] || {};
+    return {
+        habits: {
+            done: others.filter(h => h.state === 'done').length,
+            missed: others.filter(h => h.state === 'missed').length,
+            total: others.length,
+            rest: list.rest
+        },
+        sport: { planned, done, label: planned ? plan || 'Séance prévue' : '' },
+        meals: { lunch: mealText(meals, 'lunch'), dinner: mealText(meals, 'dinner') }
+    };
+}
+
+module.exports = { todayKeys, todayList, applyTick, daySummary };

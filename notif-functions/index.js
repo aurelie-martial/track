@@ -6,7 +6,7 @@ const { parisNow, composeMenu } = require('./menu');
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const { timingSafeEqual } = require('node:crypto');
-const { todayKeys, todayList, applyTick } = require('./widget');
+const { todayKeys, todayList, applyTick, daySummary } = require('./widget');
 
 const WIDGET_CODE = defineSecret('WIDGET_CODE');
 
@@ -54,7 +54,8 @@ exports.widgetHabitudes = onRequest({ region: 'europe-west1', secrets: [WIDGET_C
     const t = todayKeys();
 
     if (req.method === 'GET') {
-        res.json(todayList((await ref.get()).data() || {}, t));
+        const data = (await ref.get()).data() || {};
+        res.json({ ...todayList(data, t), summary: daySummary(data, t) });
         return;
     }
     const { id, done, date } = req.body || {};

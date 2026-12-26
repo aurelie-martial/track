@@ -26,4 +26,4 @@ function composeMenu(mealPlans, date) {
     return lines.length ? lines.join('\n') : null;
 }
 
-module.exports = { parisNow, composeMenu };
+module.exports = { parisNow, composeMenu, mealText };
