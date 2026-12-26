@@ -9945,7 +9945,37 @@
                 } else download();
             }
             // --- Affiche « Merci » : mosaïque des photos choisies, sans aucun texte des moments ---
-            function closePoster() { var box = $('poster'); if (box) box.remove(); }
+            var squares = {}; // cadrages carrés choisis (photo -> image), gardés tant que la page reste ouverte
+            var framing = null;
+            function closeFraming() {
+                if (framing) { framing.cropper.destroy(); framing.box.remove(); framing = null; }
+            }
+            function closePoster() { closeFraming(); var box = $('poster'); if (box) box.remove(); }
+            // Cadrage carré d'une photo pour l'affiche : la photo d'origine n'est pas modifiée.
+            function openFraming(src, onDone) {
+                if (typeof Cropper === 'undefined') { message('Le recadrage n’est pas disponible pour le moment.'); return; }
+                closeFraming();
+                var box = document.createElement('div');
+                box.id = 'bilan26-framing';
+                box.className = 'fixed inset-0 m-0! z-[110] bg-slate-900/80 flex items-center justify-center p-4';
+                box.innerHTML = '<div class="w-full max-w-lg rounded-2xl bg-white p-4 space-y-3">'
+                    + '<h3 class="font-bold text-slate-800">Cadrage carré</h3>'
+                    + '<div style="height:55vh"><img alt="" class="block max-w-full"></div>'
+                    + '<div class="flex justify-end gap-2"><button type="button" data-cancel class="text-sm font-semibold px-3 py-2 rounded-xl border border-slate-200 text-slate-600">Annuler</button>'
+                    + '<button type="button" data-ok class="text-sm font-semibold px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white">Valider</button></div></div>';
+                var img = box.querySelector('img');
+                img.src = src;
+                $('content').appendChild(box);
+                framing = { box: box, cropper: new Cropper(img, { aspectRatio: 1, viewMode: 1, autoCropArea: 1, dragMode: 'move', background: false }) };
+                box.querySelector('[data-cancel]').addEventListener('click', closeFraming);
+                box.querySelector('[data-ok]').addEventListener('click', function () {
+                    var canvas = framing.cropper.getCroppedCanvas({ maxWidth: 1000, maxHeight: 1000, fillColor: '#fff' });
+                    if (!canvas) return;
+                    squares[src] = canvas.toDataURL('image/jpeg', 0.9);
+                    closeFraming();
+                    onDone(squares[src]);
+                });
+            }
             function openPoster() {
                 closePoster();
                 hideToast();
@@ -9957,7 +9987,7 @@
                 box.setAttribute('aria-label', 'Affiche merci');
                 box.innerHTML = '<div class="w-full max-w-lg max-h-full overflow-y-auto rounded-2xl bg-white p-4 space-y-3">'
                     + '<h3 class="font-bold text-slate-800">Affiche merci</h3>'
-                    + '<p class="text-sm text-slate-500">Décoche les photos à ne pas partager.</p>'
+                    + '<p class="text-sm text-slate-500">Les photos sont en carré. Touche ✂ pour choisir le cadrage, décoche celles à ne pas partager.</p>'
                     + '<div data-grid class="grid grid-cols-4 sm:grid-cols-5 gap-2"></div>'
                     + '<label class="block text-sm text-slate-500">Grand mot au centre<input data-word type="text" maxlength="30" value="Merci" class="mt-1 w-full rounded-xl border border-slate-200 p-2 text-base text-slate-800"></label>'
                     + '<label class="block text-sm text-slate-500">Petite ligne<input data-line type="text" maxlength="60" value="pour cette année 2026" class="mt-1 w-full rounded-xl border border-slate-200 p-2 text-base text-slate-800"></label>'
@@ -9975,17 +10005,27 @@
                     check.className = 'peer absolute top-1 left-1 z-10 w-4 h-4';
                     check.setAttribute('aria-label', card.querySelector('p').textContent);
                     var img = document.createElement('img');
-                    img.src = photo.src;
+                    var src = photo.src;
+                    img.src = squares[src] || src;
                     img.alt = '';
                     img.className = 'w-full h-full object-cover rounded-lg opacity-30 peer-checked:opacity-100';
-                    label.append(check, img);
+                    var frame = document.createElement('button');
+                    frame.type = 'button';
+                    frame.className = 'absolute bottom-1 right-1 z-10 rounded-full bg-white/90 px-1.5 text-sm';
+                    frame.textContent = '✂';
+                    frame.setAttribute('aria-label', 'Cadrer : ' + card.querySelector('p').textContent);
+                    frame.addEventListener('click', function (e) {
+                        e.preventDefault();
+                        openFraming(src, function (square) { img.src = square; check.checked = true; });
+                    });
+                    label.append(check, img, frame);
                     grid.appendChild(label);
                 });
                 if (!grid.children.length) { message('Ajoute d’abord des photos à tes moments.'); return; }
                 box.querySelector('[data-cancel]').addEventListener('click', closePoster);
                 box.querySelector('[data-ok]').addEventListener('click', function () {
                     var sources = Array.prototype.filter.call(grid.children, function (l) { return l.firstChild.checked; })
-                        .map(function (l) { return l.lastChild.src; });
+                        .map(function (l) { return l.querySelector('img').src; });
                     if (!sources.length) { message('Choisis au moins une photo.'); return; }
                     var word = box.querySelector('[data-word]').value.trim();
                     var small = box.querySelector('[data-line]').value.trim();
@@ -10003,42 +10043,44 @@
                 });
                 $('content').appendChild(box);
             }
-            // Photo recadrée au centre pour remplir sa case.
-            function cover(ctx, img, x, y, w, h) {
-                var scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
-                var sw = w / scale, sh = h / scale;
-                ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
-            }
-            // Format A4 : des rangées pleines au-dessus et au-dessous d'un bandeau central.
+            // Format A4 : uniquement des cases carrées, au-dessus et au-dessous d'un bandeau central.
             function drawPoster(images, word, small) {
-                var W = 1654, H = 2339, band = 520, gap = 8;
+                var W = 1654, H = 2339, minBand = 420, gap = 10;
                 var canvas = document.createElement('canvas');
                 canvas.width = W; canvas.height = H;
                 var ctx = canvas.getContext('2d');
                 ctx.fillStyle = '#fff';
                 ctx.fillRect(0, 0, W, H);
-                var half = (H - band) / 2, top = Math.ceil(images.length / 2);
-                function fill(list, y) {
-                    var n = list.length;
-                    if (!n) return;
-                    var rows = Math.min(n, Math.max(1, Math.round(Math.sqrt(n * half / W)))), at = 0;
-                    var h = (half - (rows - 1) * gap) / rows;
-                    for (var r = 0; r < rows; r++) {
-                        var count = Math.floor(n / rows) + (r < n % rows ? 1 : 0);
-                        var w = (W - (count - 1) * gap) / count;
-                        for (var c = 0; c < count; c++) cover(ctx, list[at++], c * (w + gap), y + r * (h + gap), w, h);
-                    }
+                // Nombre de colonnes qui donne les plus grands carrés.
+                var n = images.length, best = null;
+                for (var cols = 1; cols <= n; cols++) {
+                    var r = Math.ceil(n / cols);
+                    var size = Math.min((W - (cols + 1) * gap) / cols, (H - minBand - (r + 2) * gap) / r, 700);
+                    if (!best || size > best.side) best = { rows: r, side: size };
                 }
-                fill(images.slice(0, top), 0);
-                // Avec une seule photo, elle occupe aussi le bas.
-                fill(images.length > 1 ? images.slice(top) : images, H - half);
+                var side = Math.floor(best.side), rows = best.rows, topRows = Math.ceil(rows / 2);
+                var band = Math.min(560, H - rows * side - (rows + 2) * gap);
+                var y = (H - rows * side - (rows - 1) * gap - band) / 2, at = 0, bandY = 0;
+                for (var row = 0; row < rows; row++) {
+                    if (row === topRows) { bandY = y - gap; y = bandY + band; }
+                    var count = Math.floor(n / rows) + (row < n % rows ? 1 : 0);
+                    var x = (W - count * side - (count - 1) * gap) / 2;
+                    for (var c = 0; c < count; c++) {
+                        var img = images[at++];
+                        var cut = Math.min(img.naturalWidth, img.naturalHeight);
+                        ctx.drawImage(img, (img.naturalWidth - cut) / 2, (img.naturalHeight - cut) / 2, cut, cut, x + c * (side + gap), y, side, side);
+                    }
+                    y += side + gap;
+                }
+                if (topRows === rows) bandY = y - gap;
+                var middle = bandY + band / 2;
                 ctx.textAlign = 'center';
                 ctx.fillStyle = '#4f46e5';
                 ctx.font = '800 230px ' + PDF_FONT;
-                ctx.fillText(word, W / 2, half + 310, W - 120);
+                ctx.fillText(word, W / 2, middle + 40, W - 120);
                 ctx.fillStyle = '#475569';
                 ctx.font = '600 56px ' + PDF_FONT;
-                ctx.fillText(small, W / 2, half + 420, W - 120);
+                ctx.fillText(small, W / 2, middle + 150, W - 120);
                 return canvas;
             }
 
