@@ -9695,6 +9695,43 @@
             function closeLightbox() { if ($('lightbox')) $('lightbox').classList.replace('flex', 'hidden'); }
             document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeLightbox(); closeCrop(); } });
 
+            // Suppression d'un moment : il est seulement masqué (texte et photo gardés), donc récupérable.
+            function refreshRemoved() {
+                var box = $('removed'), list = $('removed-list');
+                list.textContent = '';
+                var shown = 0, hidden = 0;
+                cards.forEach(function (pics, i) {
+                    var card = pics.parentElement;
+                    if (!card.classList.contains('hidden')) { shown++; return; }
+                    hidden++;
+                    var row = document.createElement('li');
+                    row.className = 'flex items-center justify-between gap-3 py-2';
+                    var label = document.createElement('span');
+                    label.textContent = card.querySelector('p').textContent;
+                    var back = document.createElement('button');
+                    back.type = 'button';
+                    back.className = 'flex-none text-xs font-semibold px-3 py-1 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-200';
+                    back.textContent = 'Rétablir';
+                    back.addEventListener('click', function () { setRemoved(i, false); });
+                    row.append(label, back);
+                    list.appendChild(row);
+                });
+                box.classList.toggle('hidden', hidden === 0);
+                $('removed-count').textContent = hidden;
+                var title = $('cloud').parentElement.querySelector('header h2');
+                if (title) title.textContent = title.textContent.replace(/^\d+ moments?/, shown + (shown > 1 ? ' moments' : ' moment'));
+            }
+            function setRemoved(i, removed) {
+                var remote = window.bilan26Remote;
+                if (!remote) { message('Impossible d’enregistrer : tu n’es pas connectée.'); return; }
+                cards[i].parentElement.classList.toggle('hidden', removed);
+                refreshRemoved();
+                message(removed ? 'Suppression du moment…' : 'Rétablissement du moment…', 'info');
+                remote.setRemoved(i, removed).then(function () {
+                    message(removed ? 'Moment supprimé. Tu peux le rétablir sous les moments.' : 'Moment rétabli.', 'ok');
+                }).catch(function (err) { message('Le changement n’a pas été enregistré (' + (err.code || err.message) + ').'); });
+            }
+
             // Modification du texte d'un moment, enregistrée dans le Firebase privé.
             function editText(i, p, actions) {
                 var box = document.createElement('textarea');
@@ -9793,7 +9830,13 @@
                 edit.addEventListener('click', function () { editText(i, p, actions); });
                 var actions = document.createElement('div');
                 actions.className = 'flex flex-wrap items-center gap-1';
-                actions.append(add, edit);
+                var drop = document.createElement('button');
+                drop.type = 'button';
+                drop.className = 'text-xs font-semibold px-2 py-1 rounded-full text-slate-500 hover:bg-white hover:text-rose-600';
+                drop.textContent = '🗑 Supprimer';
+                drop.addEventListener('click', function () { setRemoved(i, true); });
+                actions.append(add, edit, drop);
+                if ((data.texts || {})['x' + i]) card.classList.add('hidden');
                 card.append(p, pics, actions);
                 $('cloud').appendChild(card);
                 cards.push(pics);
@@ -9812,6 +9855,12 @@
                     .catch(function (err) { message(err.message); });
             });
             $('file').accept = 'image/*,.heic,.heif';
+                var removedBox = document.createElement('details');
+                removedBox.id = 'bilan26-removed';
+                removedBox.className = 'hidden bg-white rounded-2xl border border-slate-100 shadow-sm px-4 py-3 text-sm text-slate-600';
+                removedBox.innerHTML = '<summary class="cursor-pointer font-bold text-slate-800">Moments supprimés (<span id="bilan26-removed-count">0</span>)</summary><ul id="bilan26-removed-list" class="mt-2 divide-y divide-slate-100"></ul>';
+                $('cloud').after(removedBox);
+                refreshRemoved();
                 $('lightbox').addEventListener('click', closeLightbox);
                 if (dbFailed) unavailable(); else renderPhotos();
                 window.renderBilan2026Charts();
@@ -9966,7 +10015,8 @@
             window.bilan26Remote = {
                 get: async (m) => { const snap = await getDoc(photoRef(m)); return snap.exists() ? snap.data() : null; },
                 set: (m, data) => setDoc(photoRef(m), data),
-                setText: (m, text) => setDoc(textsRef, { [m]: text }, { merge: true })
+                setText: (m, text) => setDoc(textsRef, { [m]: text }, { merge: true }),
+                setRemoved: (m, removed) => setDoc(textsRef, { ['x' + m]: removed }, { merge: true })
             };
             window.bilan26Show({ ...data, texts });
             status('');
