@@ -3,6 +3,12 @@ const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
 const { parisNow, composeMenu } = require('./menu');
+const { onRequest } = require('firebase-functions/v2/https');
+const { defineSecret } = require('firebase-functions/params');
+const { timingSafeEqual } = require('node:crypto');
+const { todayKeys, todayList, applyTick } = require('./widget');
+
+const WIDGET_CODE = defineSecret('WIDGET_CODE');
 
 initializeApp();
 
@@ -34,4 +40,35 @@ exports.menuDuJour = onSchedule({ schedule: '0 * * * *', timeZone: 'Europe/Paris
         console.log(`${message.tag} : ${result.successCount} envoyée(s), ${result.failureCount} échec(s)`);
         result.responses.forEach(r => { if (r.error) console.warn(r.error.code); });
     }
+});
+
+function goodCode(given, expected) {
+    const a = Buffer.from(given || ''), b = Buffer.from(expected || '');
+    return b.length >= 16 && a.length === b.length && timingSafeEqual(a, b);
+}
+
+// Widget Scriptable : lit les habitudes du jour (GET) et coche une case (POST). Protégé par un code secret.
+exports.widgetHabitudes = onRequest({ region: 'europe-west1', secrets: [WIDGET_CODE], invoker: 'public', maxInstances: 2 }, async (req, res) => {
+    if (!goodCode(req.get('x-widget-code'), WIDGET_CODE.value().trim())) { res.status(401).json({ error: 'code' }); return; }
+    const ref = getFirestore().doc(`users/${USER_ID}`);
+    const t = todayKeys();
+
+    if (req.method === 'GET') {
+        res.json(todayList((await ref.get()).data() || {}, t));
+        return;
+    }
+    const { id, done, date } = req.body || {};
+    if (req.method !== 'POST' || id === undefined || typeof done !== 'boolean') { res.status(400).json({ error: 'demande' }); return; }
+    // Une liste affichée la veille ne doit pas cocher la case d'aujourd'hui.
+    if (date !== t.key) { res.status(409).json({ error: 'date' }); return; }
+
+    const result = await getFirestore().runTransaction(async tx => {
+        const data = (await tx.get(ref)).data() || {};
+        const habits = applyTick(data, t, id, done);
+        if (!habits) return null;
+        tx.update(ref, { habits });
+        return todayList({ ...data, habits }, t);
+    });
+    if (!result) { res.status(404).json({ error: 'habitude' }); return; }
+    res.json(result);
 });

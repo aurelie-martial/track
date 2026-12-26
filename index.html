@@ -1885,6 +1885,7 @@
                         // maybeMigrateAgendaEvents) — jamais réappliquée à window.agendaEvents directement.
                         legacyAgendaEventsForMigration = Array.isArray(data.agendaEvents) ? data.agendaEvents : [];
                         maybeMigrateAgendaEvents();
+                        window.__syncWidgetSonDays?.();
                         window.sportMeasurements = data.sportMeasurements || window.sportMeasurements;
                         window.sportActivities = data.sportActivities || window.sportActivities;
                         window.mealPlans = data.mealPlans || window.mealPlans;
@@ -2053,6 +2054,22 @@
 
         // Écoute d'état de connexion pour le deuxième projet Firebase (JKME, voir authJkme plus
         // haut) : indépendante de la connexion principale, gère uniquement l'agenda partagé.
+        // Le widget iPhone n'a pas accès à l'agenda JKME : on note ici les jours « Mon fils ».
+        let jkmeDaysLoaded = false, savedSonDays = null;
+        async function syncWidgetSonDays() {
+            if (!currentUserDocRef || !jkmeDaysLoaded) return; // ne jamais écraser avec une liste pas chargée
+            const days = Object.entries(window.foreignJkmeEvents || {})
+                .filter(([, events]) => (events || []).some(ev => ev.type === 'garde'))
+                .map(([date]) => date).sort();
+            const signature = currentUserDocRef.path + JSON.stringify(days);
+            if (signature === savedSonDays) return;
+            try {
+                await updateDoc(currentUserDocRef, { widgetSonDays: days });
+                savedSonDays = signature;
+            } catch (e) { console.warn("Jours « Mon fils » non enregistrés pour le widget :", e); }
+        }
+        window.__syncWidgetSonDays = syncWidgetSonDays;
+
         onAuthStateChanged(authJkme, (userJkme) => {
             if (unsubscribeSharedJkme) { unsubscribeSharedJkme(); unsubscribeSharedJkme = null; }
             if (unsubscribeSharedLily) { unsubscribeSharedLily(); unsubscribeSharedLily = null; }
@@ -2061,6 +2078,7 @@
                 sharedAgendaJkmeRef = null;
                 sharedAgendaLilyRef = null;
                 window.foreignJkmeEvents = {};
+                jkmeDaysLoaded = false;
                 updateJkmeConnectionBanner(false);
                 if (typeof renderAgenda === 'function') renderAgenda();
                 return;
@@ -2080,6 +2098,8 @@
             unsubscribeSharedJkme = onSnapshot(sharedAgendaJkmeRef, (snap) => {
                 if (snap.metadata.hasPendingWrites) return;
                 window.foreignJkmeEvents = snap.exists() ? (snap.data().days || {}) : {};
+                jkmeDaysLoaded = snap.exists();
+                syncWidgetSonDays();
                 if (typeof renderAgenda === 'function') renderAgenda();
                 if (typeof updateMealWeekSonBadge === 'function') updateMealWeekSonBadge();
                 // Les habitudes « avec mon fils » dépendent des périodes « Mon fils » (type garde)
@@ -3147,6 +3167,7 @@
                 try {
                     const safeDays = JSON.parse(JSON.stringify(window.foreignJkmeEvents));
                     await window.__writeSharedAgendaJkme(safeDays);
+                    window.__syncWidgetSonDays?.();
                 } catch (err) {
                     console.error("Erreur Firestore (agenda JKME, depuis LilyTracker) :", err);
                 }
