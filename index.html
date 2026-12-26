@@ -9626,6 +9626,46 @@
             function closeLightbox() { if ($('lightbox')) $('lightbox').classList.replace('flex', 'hidden'); }
             document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeLightbox(); });
 
+            // Modification du texte d'un moment, enregistrée dans le Firebase privé.
+            function editText(i, p, actions) {
+                var box = document.createElement('textarea');
+                box.value = p.textContent;
+                box.rows = 4;
+                box.maxLength = 300;
+                box.setAttribute('aria-label', 'Texte du moment');
+                box.className = 'w-full rounded-xl border border-indigo-300 bg-white p-2 text-base text-slate-800';
+                var row = document.createElement('div');
+                row.className = 'flex flex-wrap gap-1.5';
+                function button(label, style, onClick) {
+                    var b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'text-xs font-semibold px-3 py-1 rounded-full ' + style;
+                    b.textContent = label;
+                    b.addEventListener('click', onClick);
+                    row.appendChild(b);
+                }
+                function close() {
+                    box.remove(); row.remove();
+                    p.classList.remove('hidden'); actions.classList.remove('hidden');
+                }
+                button('Enregistrer', 'bg-indigo-500 hover:bg-indigo-600 text-white', function () {
+                    var text = box.value.trim();
+                    if (!text) { message('Le texte ne peut pas être vide.'); return; }
+                    var remote = window.bilan26Remote;
+                    if (!remote) { message('Impossible d’enregistrer : tu n’es pas connectée.'); return; }
+                    if (text === p.textContent) { close(); return; }
+                    p.textContent = text;
+                    close();
+                    message('Enregistrement du texte…', 'info');
+                    remote.setText(i, text).then(function () { message('Texte enregistré.', 'ok'); })
+                        .catch(function (err) { message('Le texte n’a pas été enregistré (' + (err.code || err.message) + ').'); });
+                });
+                button('Annuler', 'bg-white border border-slate-200 text-slate-600', close);
+                p.classList.add('hidden'); actions.classList.add('hidden');
+                p.after(box, row);
+                box.focus();
+            }
+
             // Affiche le contenu privé (chargé depuis Firebase par le module plus bas).
             function clean(html) {
                 var t = document.createElement('template');
@@ -9648,7 +9688,17 @@
                 $('content').appendChild(clean(data.html));
                 $('file').multiple = false;
                 var lead = $('content').querySelector('p.max-w-2xl');
-                if (lead) lead.textContent = 'bien joué meuf';
+                if (lead) lead.remove();
+                // Retraits demandés dans la section « Mon corps »
+                $('content').querySelectorAll('p').forEach(function (el) {
+                    if (el.textContent.indexOf('Les habitudes plus récentes') === 0) el.remove();
+                });
+                $('content').querySelectorAll('h3').forEach(function (h) {
+                    if (h.textContent !== 'Mes habitudes qui tiennent') return;
+                    h.parentElement.querySelectorAll('span').forEach(function (el) {
+                        if (el.textContent === 'Renfo') el.parentElement.remove();
+                    });
+                });
                 var intro = $('cloud').parentElement.querySelector('header p');
                 if (intro) intro.remove();
                 $('photo-note').textContent = '';
@@ -9657,7 +9707,8 @@
                 card.className = 'break-inside-avoid mb-2.5 rounded-2xl border border-slate-100 p-3 flex flex-col gap-2 ' + colors[(i * 5) % 6] + ' ' + tilts[i % 4];
                 var p = document.createElement('p');
                 p.className = 'font-semibold leading-snug text-slate-800 ' + (big.indexOf(i) >= 0 ? 'text-base' : 'text-sm');
-                p.textContent = text;
+                var saved = (data.texts || {})[i];
+                p.textContent = saved || text;
                 var pics = document.createElement('div');
                 pics.className = 'flex flex-col gap-1.5';
                 var add = document.createElement('button');
@@ -9665,7 +9716,15 @@
                 add.className = 'self-start text-xs font-semibold px-3 py-1 rounded-full border border-dashed border-slate-300 bg-white/60 hover:bg-white text-slate-700';
                 add.textContent = '+ photo';
                 add.addEventListener('click', function () { target = i; $('file').click(); });
-                card.append(p, pics, add);
+                var edit = document.createElement('button');
+                edit.type = 'button';
+                edit.className = 'text-xs font-semibold px-2 py-1 rounded-full text-slate-500 hover:bg-white';
+                edit.textContent = '✎ Modifier';
+                edit.addEventListener('click', function () { editText(i, p, actions); });
+                var actions = document.createElement('div');
+                actions.className = 'flex flex-wrap items-center gap-1';
+                actions.append(add, edit);
+                card.append(p, pics, actions);
                 $('cloud').appendChild(card);
                 cards.push(pics);
                 addButtons.push(add);
@@ -9821,14 +9880,23 @@
         function valid(data) {
             return data && data.version === 1 && typeof data.html === 'string' && Array.isArray(data.moments);
         }
-        function show(data) {
+        async function show(data) {
             const uid = getAuth(app).currentUser.uid;
+            const textsRef = doc(getFirestore(app), 'users', uid, 'bilan', '2026-texts');
+            let texts = {};
+            try {
+                const snap = await getDoc(textsRef);
+                if (snap.exists()) texts = snap.data();
+            } catch (err) {
+                console.warn('Lecture des textes modifiés impossible :', err);
+            }
             const photoRef = (m) => doc(getFirestore(app), 'users', uid, 'bilan', '2026-photo-' + m);
             window.bilan26Remote = {
                 get: async (m) => { const snap = await getDoc(photoRef(m)); return snap.exists() ? snap.data() : null; },
-                set: (m, data) => setDoc(photoRef(m), data)
+                set: (m, data) => setDoc(photoRef(m), data),
+                setText: (m, text) => setDoc(textsRef, { [m]: text }, { merge: true })
             };
-            window.bilan26Show(data);
+            window.bilan26Show({ ...data, texts });
             status('');
             byId('import-label').classList.add('hidden');
         }
@@ -9843,7 +9911,7 @@
             status('Chargement du bilan…');
             try {
                 const snap = await getDoc(ref);
-                if (snap.exists() && valid(snap.data())) { show(snap.data()); return; }
+                if (snap.exists() && valid(snap.data())) { await show(snap.data()); return; }
                 status('Ton bilan n’est pas encore enregistré.');
                 importButton('Importer mon bilan');
             } catch (err) {
@@ -9861,7 +9929,7 @@
                 if (!valid(data)) { status('Ce fichier n’est pas un bilan.'); return; }
                 status('Enregistrement…');
                 await setDoc(ref, data);
-                show(data);
+                await show(data);
             } catch (err) {
                 console.warn('Import du bilan impossible :', err);
                 status('L’import a échoué (' + (err.code || err.message) + ').');
