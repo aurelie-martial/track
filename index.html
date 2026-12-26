@@ -9733,13 +9733,20 @@
             }
 
             // Modification du texte d'un moment, enregistrée dans le Firebase privé.
-            function editText(i, p, actions) {
+            function editText(i, p, date, actions) {
                 var box = document.createElement('textarea');
                 box.value = p.textContent;
                 box.rows = 4;
                 box.maxLength = 300;
                 box.setAttribute('aria-label', 'Texte du moment');
                 box.className = 'w-full rounded-xl border border-indigo-300 bg-white p-2 text-base text-slate-800';
+                var when = document.createElement('input');
+                when.type = 'text';
+                when.value = date.textContent;
+                when.maxLength = 40;
+                when.placeholder = 'Date (ex. 12 avril, août)';
+                when.setAttribute('aria-label', 'Date du moment');
+                when.className = 'w-full min-w-0 rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-base text-slate-700';
                 var row = document.createElement('div');
                 row.className = 'flex flex-wrap gap-1.5';
                 function button(label, style, onClick) {
@@ -9751,24 +9758,26 @@
                     row.appendChild(b);
                 }
                 function close() {
-                    box.remove(); row.remove();
+                    box.remove(); when.remove(); row.remove();
                     p.classList.remove('hidden'); actions.classList.remove('hidden');
+                    date.classList.toggle('hidden', !date.textContent);
                 }
                 button('Enregistrer', 'bg-indigo-500 hover:bg-indigo-600 text-white', function () {
-                    var text = box.value.trim();
+                    var text = box.value.trim(), day = when.value.trim();
                     if (!text) { message('Le texte ne peut pas être vide.'); return; }
                     var remote = window.bilan26Remote;
                     if (!remote) { message('Impossible d’enregistrer : tu n’es pas connectée.'); return; }
-                    if (text === p.textContent) { close(); return; }
+                    if (text === p.textContent && day === date.textContent) { close(); return; }
                     p.textContent = text;
+                    date.textContent = day;
                     close();
-                    message('Enregistrement du texte…', 'info');
-                    remote.setText(i, text).then(function () { message('Texte enregistré.', 'ok'); })
-                        .catch(function (err) { message('Le texte n’a pas été enregistré (' + (err.code || err.message) + ').'); });
+                    message('Enregistrement du moment…', 'info');
+                    remote.setText(i, text, day).then(function () { message('Moment enregistré.', 'ok'); })
+                        .catch(function (err) { message('Le moment n’a pas été enregistré (' + (err.code || err.message) + ').'); });
                 });
                 button('Annuler', 'bg-white border border-slate-200 text-slate-600', close);
-                p.classList.add('hidden'); actions.classList.add('hidden');
-                p.after(box, row);
+                p.classList.add('hidden'); date.classList.add('hidden'); actions.classList.add('hidden');
+                p.after(box, when, row);
                 box.focus();
             }
 
@@ -9816,6 +9825,10 @@
                 p.className = 'font-semibold leading-snug text-slate-800 ' + (big.indexOf(i) >= 0 ? 'text-base' : 'text-sm');
                 var saved = (data.texts || {})[i];
                 p.textContent = saved || text;
+                var date = document.createElement('span');
+                date.className = 'block -mt-1 text-[11px] font-medium text-slate-500';
+                date.textContent = (data.texts || {})['d' + i] || '';
+                date.classList.toggle('hidden', !date.textContent);
                 var pics = document.createElement('div');
                 pics.className = 'flex flex-col gap-1.5';
                 var add = document.createElement('button');
@@ -9827,7 +9840,7 @@
                 edit.type = 'button';
                 edit.className = 'text-xs font-semibold px-2 py-1 rounded-full text-slate-500 hover:bg-white';
                 edit.textContent = '✎ Modifier';
-                edit.addEventListener('click', function () { editText(i, p, actions); });
+                edit.addEventListener('click', function () { editText(i, p, date, actions); });
                 var actions = document.createElement('div');
                 actions.className = 'flex flex-wrap items-center gap-1';
                 var drop = document.createElement('button');
@@ -9837,7 +9850,7 @@
                 drop.addEventListener('click', function () { setRemoved(i, true); });
                 actions.append(add, edit, drop);
                 if ((data.texts || {})['x' + i]) card.classList.add('hidden');
-                card.append(p, pics, actions);
+                card.append(p, date, pics, actions);
                 $('cloud').appendChild(card);
                 cards.push(pics);
                 addButtons.push(add);
@@ -10015,7 +10028,7 @@
             window.bilan26Remote = {
                 get: async (m) => { const snap = await getDoc(photoRef(m)); return snap.exists() ? snap.data() : null; },
                 set: (m, data) => setDoc(photoRef(m), data),
-                setText: (m, text) => setDoc(textsRef, { [m]: text }, { merge: true }),
+                setText: (m, text, date) => setDoc(textsRef, { [m]: text, ['d' + m]: date }, { merge: true }),
                 setRemoved: (m, removed) => setDoc(textsRef, { ['x' + m]: removed }, { merge: true })
             };
             window.bilan26Show({ ...data, texts });
