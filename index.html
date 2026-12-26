@@ -9818,7 +9818,13 @@
                 print.className = 'text-xs font-medium px-2.5 py-1 rounded-full border border-slate-200 text-slate-500 hover:bg-white';
                 print.textContent = '⬇ PDF';
                 print.addEventListener('click', downloadPdf);
-                line.append(title, print);
+                var poster = document.createElement('button');
+                poster.type = 'button';
+                poster.id = 'bilan26-poster-button';
+                poster.className = print.className;
+                poster.textContent = '🖼 Affiche merci';
+                poster.addEventListener('click', openPoster);
+                line.append(title, print, poster);
             }
 
             // PDF A4 fabriqué dans le navigateur : la page est dessinée (200 points par pouce) puis enregistrée.
@@ -9917,9 +9923,9 @@
                 for (var k = 0; k < pdf.length; k++) bytes[k] = pdf.charCodeAt(k) & 255;
                 return new Blob([bytes], { type: 'application/pdf' });
             }
-            function savePdf(blob) {
-                var name = 'mes-moments-2026.pdf';
-                var file = new File([blob], name, { type: 'application/pdf' });
+            function savePdf(blob, fileName) {
+                var name = fileName || 'mes-moments-2026.pdf';
+                var file = new File([blob], name, { type: blob.type });
                 function download() {
                     var url = URL.createObjectURL(blob);
                     var link = document.createElement('a');
@@ -9929,7 +9935,7 @@
                     link.click();
                     link.remove();
                     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
-                    message('PDF téléchargé : ' + name, 'ok');
+                    message('Fichier téléchargé : ' + name, 'ok');
                 }
                 // Sur téléphone et tablette : feuille de partage (« Enregistrer dans Fichiers », « Imprimer »...).
                 if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -9938,6 +9944,104 @@
                     });
                 } else download();
             }
+            // --- Affiche « Merci » : mosaïque des photos choisies, sans aucun texte des moments ---
+            function closePoster() { var box = $('poster'); if (box) box.remove(); }
+            function openPoster() {
+                closePoster();
+                hideToast();
+                var box = document.createElement('div');
+                box.id = 'bilan26-poster';
+                box.className = 'fixed inset-0 m-0! z-[105] bg-slate-900/60 flex items-center justify-center p-4';
+                box.setAttribute('role', 'dialog');
+                box.setAttribute('aria-modal', 'true');
+                box.setAttribute('aria-label', 'Affiche merci');
+                box.innerHTML = '<div class="w-full max-w-lg max-h-full overflow-y-auto rounded-2xl bg-white p-4 space-y-3">'
+                    + '<h3 class="font-bold text-slate-800">Affiche merci</h3>'
+                    + '<p class="text-sm text-slate-500">Décoche les photos à ne pas partager.</p>'
+                    + '<div data-grid class="grid grid-cols-4 sm:grid-cols-5 gap-2"></div>'
+                    + '<label class="block text-sm text-slate-500">Grand mot au centre<input data-word type="text" maxlength="30" value="Merci" class="mt-1 w-full rounded-xl border border-slate-200 p-2 text-base text-slate-800"></label>'
+                    + '<label class="block text-sm text-slate-500">Petite ligne<input data-line type="text" maxlength="60" value="pour cette année 2026" class="mt-1 w-full rounded-xl border border-slate-200 p-2 text-base text-slate-800"></label>'
+                    + '<div class="flex justify-end gap-2"><button type="button" data-cancel class="text-sm font-semibold px-3 py-2 rounded-xl border border-slate-200 text-slate-600">Annuler</button>'
+                    + '<button type="button" data-ok class="text-sm font-semibold px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white">Télécharger l’affiche</button></div></div>';
+                var grid = box.querySelector('[data-grid]');
+                Array.prototype.forEach.call($('cloud').children, function (card) {
+                    var photo = card.querySelector('img');
+                    if (card.classList.contains('hidden') || !photo) return;
+                    var label = document.createElement('label');
+                    label.className = 'relative block aspect-square cursor-pointer';
+                    var check = document.createElement('input');
+                    check.type = 'checkbox';
+                    check.checked = true;
+                    check.className = 'peer absolute top-1 left-1 z-10 w-4 h-4';
+                    check.setAttribute('aria-label', card.querySelector('p').textContent);
+                    var img = document.createElement('img');
+                    img.src = photo.src;
+                    img.alt = '';
+                    img.className = 'w-full h-full object-cover rounded-lg opacity-30 peer-checked:opacity-100';
+                    label.append(check, img);
+                    grid.appendChild(label);
+                });
+                if (!grid.children.length) { message('Ajoute d’abord des photos à tes moments.'); return; }
+                box.querySelector('[data-cancel]').addEventListener('click', closePoster);
+                box.querySelector('[data-ok]').addEventListener('click', function () {
+                    var sources = Array.prototype.filter.call(grid.children, function (l) { return l.firstChild.checked; })
+                        .map(function (l) { return l.lastChild.src; });
+                    if (!sources.length) { message('Choisis au moins une photo.'); return; }
+                    var word = box.querySelector('[data-word]').value.trim();
+                    var small = box.querySelector('[data-line]').value.trim();
+                    closePoster();
+                    message('Préparation de l’affiche…', 'info');
+                    var images = sources.map(function (src) { var img = new Image(); img.src = src; return img; });
+                    var ready = images.map(function (img) { return img.decode(); });
+                    if (document.fonts) ready.push(document.fonts.load('800 200px "Plus Jakarta Sans"').catch(function () {}));
+                    Promise.all(ready).then(function () {
+                        drawPoster(images, word, small).toBlob(function (blob) {
+                            if (blob) savePdf(blob, 'affiche-merci-2026.jpg');
+                            else message('L’affiche n’a pas pu être créée.');
+                        }, 'image/jpeg', 0.92);
+                    }).catch(function (err) { message('L’affiche n’a pas pu être créée (' + err.message + ').'); });
+                });
+                $('content').appendChild(box);
+            }
+            // Photo recadrée au centre pour remplir sa case.
+            function cover(ctx, img, x, y, w, h) {
+                var scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+                var sw = w / scale, sh = h / scale;
+                ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
+            }
+            // Format A4 : des rangées pleines au-dessus et au-dessous d'un bandeau central.
+            function drawPoster(images, word, small) {
+                var W = 1654, H = 2339, band = 520, gap = 8;
+                var canvas = document.createElement('canvas');
+                canvas.width = W; canvas.height = H;
+                var ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, W, H);
+                var half = (H - band) / 2, top = Math.ceil(images.length / 2);
+                function fill(list, y) {
+                    var n = list.length;
+                    if (!n) return;
+                    var rows = Math.min(n, Math.max(1, Math.round(Math.sqrt(n * half / W)))), at = 0;
+                    var h = (half - (rows - 1) * gap) / rows;
+                    for (var r = 0; r < rows; r++) {
+                        var count = Math.floor(n / rows) + (r < n % rows ? 1 : 0);
+                        var w = (W - (count - 1) * gap) / count;
+                        for (var c = 0; c < count; c++) cover(ctx, list[at++], c * (w + gap), y + r * (h + gap), w, h);
+                    }
+                }
+                fill(images.slice(0, top), 0);
+                // Avec une seule photo, elle occupe aussi le bas.
+                fill(images.length > 1 ? images.slice(top) : images, H - half);
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#4f46e5';
+                ctx.font = '800 230px ' + PDF_FONT;
+                ctx.fillText(word, W / 2, half + 310, W - 120);
+                ctx.fillStyle = '#475569';
+                ctx.font = '600 56px ' + PDF_FONT;
+                ctx.fillText(small, W / 2, half + 420, W - 120);
+                return canvas;
+            }
+
             function downloadPdf() {
                 message('Préparation du PDF…', 'info');
                 var moments = [];
@@ -10331,6 +10435,7 @@
             window.bilan26Clear = function () {
                 closeCrop();
                 closeText();
+                closePoster();
                 items = []; cards = []; addButtons = [];
                 $('content').textContent = '';
             };
