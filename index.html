@@ -9758,75 +9758,145 @@
                 print.type = 'button';
                 print.id = 'bilan26-print-button';
                 print.className = 'text-xs font-medium px-2.5 py-1 rounded-full border border-slate-200 text-slate-500 hover:bg-white';
-                print.textContent = '🖨 Imprimer';
-                print.addEventListener('click', printMoments);
+                print.textContent = '⬇ PDF';
+                print.addEventListener('click', downloadPdf);
                 line.append(title, toggle, print);
             }
 
-            // Version imprimable : tous les moments affichés, avec leurs photos, sur une page A4.
-            var PRINT_CSS = '@page{size:A4 portrait;margin:8mm}'
-                + '#bilan26-print{display:none}'
-                + '@media print{'
-                + 'html,body.bilan26-printing{margin:0!important;padding:0!important;background:#fff!important;min-height:0!important}'
-                + 'body.bilan26-printing>*:not(#bilan26-print){display:none!important}'
-                + '#bilan26-print{display:block;height:276mm;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#1e293b;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
-                + '#bilan26-print h1{height:11mm;margin:0;font-size:18pt;font-weight:800;text-align:center}'
-                + '.bilan26-print-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:51mm;gap:2mm}'
-                + '.bilan26-print-card{display:flex;flex-direction:column;justify-content:center;min-height:0;overflow:hidden;border:.3mm solid #e2e8f0;border-radius:2.5mm;padding:1.5mm;box-sizing:border-box;text-align:center;break-inside:avoid}'
-                + '.bilan26-print-photo{flex:1 1 0;min-height:0;position:relative;margin-bottom:1mm}'
-                + '.bilan26-print-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}'
-                + '.bilan26-print-card p{margin:0;font-size:7.5pt;line-height:1.2;font-weight:600;overflow-wrap:break-word}'
-                + '.bilan26-print-card span{font-size:6.5pt;color:#64748b}'
-                + '}';
-            var PRINT_COLORS = ['#eef2ff', '#ecfdf5', '#fffbeb', '#fff1f2', '#f0f9ff', '#faf5ff'];
-            function clearPrint() {
-                ['print', 'print-style'].forEach(function (id) { var el = $(id); if (el) el.remove(); });
-                document.body.classList.remove('bilan26-printing');
-            }
-            function printMoments() {
-                clearPrint();
-                var style = document.createElement('style');
-                style.id = 'bilan26-print-style';
-                style.textContent = PRINT_CSS;
-                var sheet = document.createElement('div');
-                sheet.id = 'bilan26-print';
-                var heading = document.createElement('h1');
-                var h2 = $('cloud').parentElement.querySelector('header h2');
-                heading.textContent = h2 ? h2.textContent.trim() : 'Mes moments';
-                var grid = document.createElement('div');
-                grid.className = 'bilan26-print-grid';
-                var images = [];
-                Array.prototype.forEach.call($('cloud').children, function (card, n) {
-                    if (card.classList.contains('hidden')) return;
-                    var box = document.createElement('div');
-                    box.className = 'bilan26-print-card';
-                    box.style.background = PRINT_COLORS[n % PRINT_COLORS.length];
-                    var photo = card.querySelector('img');
-                    if (photo) {
-                        var frame = document.createElement('div');
-                        frame.className = 'bilan26-print-photo';
-                        var img = document.createElement('img');
-                        img.src = photo.src;
-                        img.alt = '';
-                        frame.appendChild(img);
-                        box.appendChild(frame);
-                        images.push(img);
+            // PDF A4 fabriqué dans le navigateur : la page est dessinée (200 points par pouce) puis enregistrée.
+            var PDF_COLORS = ['#eef2ff', '#ecfdf5', '#fffbeb', '#fff1f2', '#f0f9ff', '#faf5ff'];
+            var PDF_FONT = '"Plus Jakarta Sans", sans-serif';
+            function wrapText(ctx, text, width) {
+                var lines = [], line = '';
+                text.split(/\s+/).forEach(function (word) {
+                    var next = line ? line + ' ' + word : word;
+                    if (ctx.measureText(next).width <= width) { line = next; return; }
+                    if (line) lines.push(line);
+                    line = word;
+                    while (ctx.measureText(line).width > width && line.length > 1) {
+                        var n = line.length - 1;
+                        while (n > 1 && ctx.measureText(line.slice(0, n)).width > width) n--;
+                        lines.push(line.slice(0, n));
+                        line = line.slice(n);
                     }
-                    var title = document.createElement('p');
-                    title.textContent = card.querySelector('p').textContent;
-                    var date = document.createElement('span');
-                    date.textContent = card.querySelector('p + span').textContent;
-                    box.append(title, date);
-                    grid.appendChild(box);
                 });
-                sheet.append(heading, grid);
-                document.head.appendChild(style);
-                document.body.appendChild(sheet);
-                document.body.classList.add('bilan26-printing');
-                Promise.all(images.map(function (img) { return img.decode().catch(function () {}); }))
-                    .then(function () { window.print(); });
+                if (line) lines.push(line);
+                return lines;
             }
-            window.addEventListener('afterprint', function () { setTimeout(clearPrint, 1000); });
+            function drawPage(moments, heading) {
+                var W = 1654, H = 2339, margin = 63, gap = 16, top = 170;
+                var canvas = document.createElement('canvas');
+                canvas.width = W; canvas.height = H;
+                var ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, W, H);
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#1e293b';
+                ctx.font = '800 50px ' + PDF_FONT;
+                ctx.fillText(heading, W / 2, 118, W - 2 * margin);
+                var rows = Math.max(5, Math.ceil(moments.length / 5));
+                var cw = (W - 2 * margin - 4 * gap) / 5;
+                var ch = (H - top - margin - (rows - 1) * gap) / rows;
+                moments.forEach(function (m, n) {
+                    var x = margin + (n % 5) * (cw + gap), y = top + Math.floor(n / 5) * (ch + gap);
+                    ctx.fillStyle = PDF_COLORS[n % PDF_COLORS.length];
+                    ctx.strokeStyle = '#e2e8f0';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    if (ctx.roundRect) ctx.roundRect(x, y, cw, ch, 20); else ctx.rect(x, y, cw, ch);
+                    ctx.fill();
+                    ctx.stroke();
+                    // Le titre rétrécit s'il est très long, pour laisser au moins la moitié de la case à la photo.
+                    var size = 22, lines, height;
+                    do {
+                        ctx.font = '600 ' + size + 'px ' + PDF_FONT;
+                        lines = wrapText(ctx, m.title, cw - 24);
+                        height = lines.length * size * 1.25 + (m.date ? 26 : 0);
+                        size--;
+                    } while (height > (m.img ? ch * 0.45 : ch - 24) && size > 10);
+                    size++;
+                    var textTop = m.img ? y + ch - height - 14 : y + (ch - height) / 2;
+                    if (m.img) {
+                        var maxW = cw - 20, maxH = textTop - y - 20;
+                        var scale = Math.min(maxW / m.img.naturalWidth, maxH / m.img.naturalHeight);
+                        var iw = m.img.naturalWidth * scale, ih = m.img.naturalHeight * scale;
+                        ctx.drawImage(m.img, x + (cw - iw) / 2, y + 10 + (maxH - ih) / 2, iw, ih);
+                    }
+                    ctx.fillStyle = '#1e293b';
+                    lines.forEach(function (line, k) { ctx.fillText(line, x + cw / 2, textTop + size + k * size * 1.25); });
+                    if (m.date) {
+                        ctx.fillStyle = '#64748b';
+                        ctx.font = '500 18px ' + PDF_FONT;
+                        ctx.fillText(m.date, x + cw / 2, textTop + height - 4, cw - 24);
+                    }
+                });
+                return canvas;
+            }
+            // Fichier PDF d'une page A4 contenant cette image.
+            function makePdf(canvas) {
+                var jpeg = atob(canvas.toDataURL('image/jpeg', 0.9).split(',')[1]);
+                var draw = 'q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
+                var objects = [
+                    '<</Type/Catalog/Pages 2 0 R>>',
+                    '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+                    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R>>',
+                    '<</Type/XObject/Subtype/Image/Width ' + canvas.width + '/Height ' + canvas.height
+                        + '/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ' + jpeg.length + '>>\nstream\n' + jpeg + '\nendstream',
+                    '<</Length ' + draw.length + '>>\nstream\n' + draw + '\nendstream'
+                ];
+                var pdf = '%PDF-1.4\n', offsets = [];
+                objects.forEach(function (body, n) {
+                    offsets.push(pdf.length);
+                    pdf += (n + 1) + ' 0 obj\n' + body + '\nendobj\n';
+                });
+                var xref = pdf.length;
+                pdf += 'xref\n0 ' + (objects.length + 1) + '\n0000000000 65535 f \n'
+                    + offsets.map(function (o) { return String(o).padStart(10, '0') + ' 00000 n \n'; }).join('')
+                    + 'trailer\n<</Size ' + (objects.length + 1) + '/Root 1 0 R>>\nstartxref\n' + xref + '\n%%EOF';
+                var bytes = new Uint8Array(pdf.length);
+                for (var k = 0; k < pdf.length; k++) bytes[k] = pdf.charCodeAt(k) & 255;
+                return new Blob([bytes], { type: 'application/pdf' });
+            }
+            function savePdf(blob) {
+                var name = 'mes-moments-2026.pdf';
+                var file = new File([blob], name, { type: 'application/pdf' });
+                function download() {
+                    var url = URL.createObjectURL(blob);
+                    var link = document.createElement('a');
+                    link.href = url;
+                    link.download = name;
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+                    message('PDF téléchargé : ' + name, 'ok');
+                }
+                // Sur téléphone et tablette : feuille de partage (« Enregistrer dans Fichiers », « Imprimer »...).
+                if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+                    navigator.share({ files: [file] }).then(hideToast).catch(function (err) {
+                        if (err.name === 'AbortError') hideToast(); else download();
+                    });
+                } else download();
+            }
+            function downloadPdf() {
+                message('Préparation du PDF…', 'info');
+                var moments = [];
+                Array.prototype.forEach.call($('cloud').children, function (card) {
+                    if (card.classList.contains('hidden')) return;
+                    var photo = card.querySelector('img');
+                    var img = null;
+                    if (photo) { img = new Image(); img.src = photo.src; }
+                    moments.push({ title: card.querySelector('p').textContent, date: card.querySelector('p + span').textContent, img: img });
+                });
+                var h2 = $('cloud').parentElement.querySelector('header h2');
+                var ready = moments.filter(function (m) { return m.img; }).map(function (m) {
+                    return m.img.decode().catch(function () { m.img = null; });
+                });
+                if (document.fonts) ready.push(document.fonts.load('600 22px "Plus Jakarta Sans"').catch(function () {}));
+                Promise.all(ready).then(function () {
+                    savePdf(makePdf(drawPage(moments, h2 ? h2.textContent.trim() : 'Mes moments')));
+                }).catch(function (err) { message('Le PDF n’a pas pu être créé (' + err.message + ').'); });
+            }
 
             // Rangement chronologique d'après la date saisie (« Mars », « 12 avril »...). Sans mois reconnu : à la fin.
             var SEASONS = { hiver: 1, printemps: 4, ete: 7, automne: 10 };
@@ -10029,7 +10099,6 @@
             window.bilan26Clear = function () {
                 closeCrop();
                 closeText();
-                clearPrint();
                 items = []; cards = []; addButtons = [];
                 $('content').textContent = '';
             };
@@ -10038,7 +10107,6 @@
                 items = data.moments; big = data.big || []; limit = data.weightLimit || null;
                 $('content').appendChild(clean(data.html));
                 $('file').multiple = false;
-                $('cloud').className = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 items-start gap-2.5';
                 var nodes = textNodes();
                 var lead = $('content').querySelector('p.max-w-2xl');
                 if (lead) lead.remove();
@@ -10057,7 +10125,7 @@
                 $('photo-note').textContent = '';
             items.forEach(function (text, i) {
                 var card = document.createElement('div');
-                card.className = 'min-w-0 break-words rounded-2xl border border-slate-100 p-3 flex flex-col gap-2 ' + colors[(i * 5) % 6] + ' ' + tilts[i % 4];
+                card.className = 'break-inside-avoid mb-2.5 rounded-2xl border border-slate-100 p-3 flex flex-col gap-2 ' + colors[(i * 5) % 6] + ' ' + tilts[i % 4];
                 var p = document.createElement('p');
                 p.className = 'font-semibold leading-snug text-slate-800 ' + (big.indexOf(i) >= 0 ? 'text-base' : 'text-sm');
                 var saved = (data.texts || {})[i];
