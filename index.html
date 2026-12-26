@@ -621,8 +621,11 @@
                 </div>
                 <div id="bilan26-text" class="hidden fixed inset-0 m-0! z-[105] bg-slate-900/60 items-start justify-center p-4 pt-24" role="dialog" aria-modal="true" aria-label="Modifier le texte">
                     <div class="w-full max-w-lg rounded-2xl bg-white p-4 space-y-3">
-                        <h3 class="font-bold text-slate-800">Modifier le texte</h3>
+                        <h3 id="bilan26-text-title" class="font-bold text-slate-800">Modifier le texte</h3>
                         <textarea id="bilan26-text-input" rows="5" maxlength="800" class="w-full rounded-xl border border-indigo-300 p-2 text-base text-slate-800"></textarea>
+                        <label id="bilan26-text-sub-row" class="hidden block text-sm text-slate-500">Ligne grise (facultative)
+                            <input id="bilan26-text-sub" type="text" maxlength="200" class="mt-1 w-full rounded-xl border border-slate-200 p-2 text-base text-slate-700">
+                        </label>
                         <div class="flex justify-end gap-2">
                             <button type="button" id="bilan26-text-cancel" class="text-sm font-semibold px-3 py-2 rounded-xl border border-slate-200 text-slate-600">Annuler</button>
                             <button type="button" id="bilan26-text-ok" class="text-sm font-semibold px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white">Enregistrer</button>
@@ -9739,7 +9742,7 @@
                     toggle.textContent = editing ? 'Terminer' : 'Modifier';
                     toggle.setAttribute('aria-pressed', String(editing));
                 });
-                $('content').querySelectorAll('[data-bilan26-key]').forEach(function (span) {
+                $('content').querySelectorAll('[data-bilan26-key], [data-bilan26-tap]').forEach(function (span) {
                     span.classList.toggle('outline', editing);
                     OUTLINE.forEach(function (c) { span.classList.toggle(c, editing); });
                     if (editing) span.setAttribute('tabindex', '0'); else span.removeAttribute('tabindex');
@@ -9752,7 +9755,6 @@
                 if (!title) return;
                 var line = document.createElement('div');
                 line.className = 'flex flex-wrap items-center gap-3';
-                var toggle = modeButton('bilan26-edit-toggle');
                 title.before(line);
                 var print = document.createElement('button');
                 print.type = 'button';
@@ -9760,7 +9762,7 @@
                 print.className = 'text-xs font-medium px-2.5 py-1 rounded-full border border-slate-200 text-slate-500 hover:bg-white';
                 print.textContent = '⬇ PDF';
                 print.addEventListener('click', downloadPdf);
-                line.append(title, toggle, print);
+                line.append(title, print);
             }
 
             // PDF A4 fabriqué dans le navigateur : la page est dessinée (200 points par pouce) puis enregistrée.
@@ -9952,30 +9954,202 @@
                     span.addEventListener('keydown', function (e) { if (e.key === 'Enter') openText(span, e); });
                 });
             }
+            // Fenêtre de saisie. sub === null : une seule ligne.
+            function openForm(title, main, sub, onSave) {
+                edited = onSave;
+                hideToast();
+                $('text-title').textContent = title;
+                $('text-input').value = main;
+                $('text-sub').value = sub || '';
+                $('text-sub-row').classList.toggle('hidden', sub === null);
+                $('text').classList.replace('hidden', 'flex');
+                $('text-input').focus();
+            }
             function openText(span, e) {
                 if (!editing) return;
                 e.preventDefault(); // n'ouvre pas le bloc dépliable en même temps
-                edited = span;
-                hideToast();
-                $('text-input').value = span.textContent.trim();
-                $('text').classList.replace('hidden', 'flex');
-                $('text-input').focus();
+                openForm('Modifier le texte', span.textContent.trim(), null, function (text) {
+                    if (text === span.textContent.trim()) return;
+                    span.textContent = text;
+                    updateBar(span);
+                    persist(span.getAttribute('data-bilan26-key'), text, 'Texte enregistré.');
+                });
+            }
+            function persist(key, value, done) {
+                var remote = window.bilan26Remote;
+                if (!remote) { message('Impossible d’enregistrer : tu n’es pas connectée.'); return; }
+                message('Enregistrement…', 'info');
+                remote.setField(key, value).then(function () { message(done, 'ok'); })
+                    .catch(function (err) { message('La modification n’a pas été enregistrée (' + (err.code || err.message) + ').'); });
             }
             function closeText() { edited = null; $('text').classList.replace('flex', 'hidden'); }
             $('text-cancel').addEventListener('click', closeText);
             $('text-ok').addEventListener('click', function () {
-                var span = edited, text = $('text-input').value.trim(), remote = window.bilan26Remote;
-                if (!span) return;
+                var onSave = edited, text = $('text-input').value.trim(), sub = $('text-sub').value.trim();
+                if (!onSave) return;
                 if (!text) { message('Le texte ne peut pas être vide.'); return; }
-                if (!remote) { message('Impossible d’enregistrer : tu n’es pas connectée.'); return; }
+                if (!window.bilan26Remote) { message('Impossible d’enregistrer : tu n’es pas connectée.'); return; }
                 closeText();
-                if (text === span.textContent.trim()) return;
-                span.textContent = text;
-                updateBar(span);
-                message('Enregistrement du texte…', 'info');
-                remote.setField(span.getAttribute('data-bilan26-key'), text).then(function () { message('Texte enregistré.', 'ok'); })
-                    .catch(function (err) { message('Le texte n’a pas été enregistré (' + (err.code || err.message) + ').'); });
+                onSave(text, sub);
             });
+
+            // --- Déplacer des blocs ---
+            function smallButton(label, aria, onClick) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'text-xs font-semibold px-2.5 py-1 rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50';
+                b.textContent = label;
+                b.setAttribute('aria-label', aria);
+                b.addEventListener('click', function (e) { e.stopPropagation(); onClick(); });
+                return b;
+            }
+            function blocksOf(parent) {
+                return Array.prototype.filter.call(parent.children, function (c) { return c.hasAttribute('data-bilan26-block'); });
+            }
+            function applyOrder(parent, order) {
+                if (!Array.isArray(order)) return;
+                var blocks = blocksOf(parent);
+                var rank = function (b) { var n = order.indexOf(b.getAttribute('data-bilan26-block')); return n < 0 ? order.length : n; };
+                blocks.map(function (b, n) { return { b: b, n: n }; })
+                    .sort(function (a, c) { return rank(a.b) - rank(c.b) || a.n - c.n; })
+                    .forEach(function (x) { parent.appendChild(x.b); });
+            }
+            function move(block, step, field) {
+                var parent = block.parentElement, blocks = blocksOf(parent);
+                var other = blocks[blocks.indexOf(block) + step];
+                if (!other) return;
+                if (step < 0) other.before(block); else other.after(block);
+                block.scrollIntoView({ block: 'nearest' });
+                persist(field, blocksOf(parent).map(function (b) { return b.getAttribute('data-bilan26-block'); }), 'Nouvel ordre enregistré.');
+            }
+            function arrows(block, field, name) {
+                var bar = document.createElement('div');
+                bar.setAttribute('data-bilan26-edit', '');
+                bar.className = 'flex flex-wrap items-center gap-1';
+                bar.append(smallButton('↑', 'Monter ' + name, function () { move(block, -1, field); }),
+                    smallButton('↓', 'Descendre ' + name, function () { move(block, 1, field); }));
+                return bar;
+            }
+
+            // --- Grandes parties du bilan ---
+            function sectionBlocks(saved) {
+                var parent = $('cloud').parentElement.parentElement;
+                Array.prototype.slice.call(parent.children).forEach(function (section, n) {
+                    section.setAttribute('data-bilan26-block', 'b' + n);
+                    var bar = arrows(section, 'bo', 'cette partie');
+                    var label = document.createElement('span');
+                    label.className = 'text-xs font-medium text-slate-500 mr-1';
+                    label.textContent = 'Déplacer cette partie';
+                    bar.prepend(label);
+                    section.prepend(bar);
+                });
+                applyOrder(parent, saved.bo);
+            }
+
+            // --- Objectifs atteints : déplacer, compléter, ajouter ---
+            function greyLine(text) {
+                var line = document.createElement('span');
+                line.className = 'block text-xs font-medium text-slate-600';
+                line.setAttribute('data-bilan26-sub', '');
+                line.textContent = text;
+                return line;
+            }
+            function tappable(el, onTap) {
+                el.setAttribute('data-bilan26-tap', '');
+                el.addEventListener('click', function (e) { if (editing) { e.preventDefault(); onTap(); } });
+                el.addEventListener('keydown', function (e) { if (editing && e.key === 'Enter') onTap(); });
+            }
+            function objectiveControls(card, body) {
+                var bar = arrows(card, 'oo', 'cet objectif');
+                bar.className += ' mt-1.5';
+                body.appendChild(bar);
+                return bar;
+            }
+            function customObjective(grid, key, data) {
+                var card = document.createElement('div');
+                card.className = 'flex gap-3 rounded-2xl border font-semibold text-slate-800 items-start p-4 text-sm bg-emerald-50 border-emerald-100';
+                card.setAttribute('data-bilan26-block', key);
+                var check = document.createElement('span');
+                check.className = 'flex-none w-6 h-6 rounded-full bg-emerald-500 text-white text-sm flex items-center justify-center';
+                check.textContent = '✓';
+                var body = document.createElement('div');
+                body.className = 'min-w-0 break-words';
+                var title = document.createElement('span');
+                title.className = 'block';
+                title.textContent = data.t;
+                var sub = greyLine(data.s || '');
+                function edit() {
+                    openForm('Modifier l’objectif', title.textContent, sub.textContent, function (t, s2) {
+                        title.textContent = t;
+                        sub.textContent = s2;
+                        persist(key, { t: t, s: s2 }, 'Objectif enregistré.');
+                    });
+                }
+                tappable(title, edit);
+                tappable(sub, edit);
+                body.append(title, sub);
+                var bar = objectiveControls(card, body);
+                bar.appendChild(smallButton('🗑', 'Supprimer cet objectif', function () {
+                    if (!confirm('Supprimer l’objectif « ' + title.textContent + ' » ?')) return;
+                    card.remove();
+                    persist(key, { removed: true }, 'Objectif supprimé.');
+                }));
+                card.append(check, body);
+                grid.appendChild(card);
+            }
+            function objectiveBlocks(grid, saved) {
+                Array.prototype.slice.call(grid.children).forEach(function (card, n) {
+                    var body = card.lastElementChild;
+                    if (!body) return;
+                    card.setAttribute('data-bilan26-block', 'o' + n);
+                    var grey = body.querySelector(':scope > span.block');
+                    if (!grey) {
+                        var key = 's' + n;
+                        grey = greyLine(saved[key] || '');
+                        body.appendChild(grey);
+                        var more = smallButton('+ ligne grise', 'Ajouter une ligne grise', function () {
+                            openForm('Ligne grise', saved[key] || '', null, function (text) {
+                                saved[key] = text;
+                                grey.textContent = text;
+                                more.remove();
+                                tappable(grey, function () {
+                                    openForm('Ligne grise', grey.textContent, null, function (t) {
+                                        grey.textContent = t;
+                                        persist(key, t, 'Texte enregistré.');
+                                    });
+                                });
+                                persist(key, text, 'Ligne ajoutée.');
+                                applyMode();
+                            });
+                        });
+                        more.setAttribute('data-bilan26-edit', '');
+                        more.className += ' mt-1.5';
+                        if (saved[key]) {
+                            tappable(grey, function () {
+                                openForm('Ligne grise', grey.textContent, null, function (t) {
+                                    grey.textContent = t;
+                                    persist(key, t, 'Texte enregistré.');
+                                });
+                            });
+                        } else body.appendChild(more);
+                    }
+                    objectiveControls(card, body);
+                });
+                Object.keys(saved).filter(function (k) { return /^n\d+$/.test(k) && saved[k] && !saved[k].removed; }).sort()
+                    .forEach(function (k) { customObjective(grid, k, saved[k]); });
+                applyOrder(grid, saved.oo);
+                var add = smallButton('+ Ajouter un objectif atteint', 'Ajouter un objectif atteint', function () {
+                    openForm('Nouvel objectif atteint', '', '', function (t, s2) {
+                        var key = 'n' + Date.now();
+                        customObjective(grid, key, { t: t, s: s2 });
+                        applyMode();
+                        persist(key, { t: t, s: s2 }, 'Objectif ajouté.');
+                    });
+                });
+                add.setAttribute('data-bilan26-edit', '');
+                grid.after(add);
+            }
+
             function modeButton(id) {
                 var toggle = document.createElement('button');
                 toggle.type = 'button';
@@ -10108,6 +10282,8 @@
                 $('content').appendChild(clean(data.html));
                 $('file').multiple = false;
                 var nodes = textNodes();
+                var achieved = Array.prototype.filter.call($('content').querySelectorAll('h2'), function (h) { return /objectifs atteints/i.test(h.textContent); })[0];
+                var grid = achieved && achieved.closest('header').nextElementSibling;
                 var lead = $('content').querySelector('p.max-w-2xl');
                 if (lead) lead.remove();
                 // Retraits demandés dans la section « Mon corps »
@@ -10141,12 +10317,6 @@
                 add.className = 'self-start text-xs font-semibold px-3 py-1 rounded-full border border-dashed border-slate-300 bg-white/60 hover:bg-white text-slate-700';
                 add.textContent = '+ photo';
                 add.addEventListener('click', function () { target = i; $('file').click(); });
-                var edit = document.createElement('button');
-                edit.type = 'button';
-                edit.className = 'text-xs font-semibold px-2 py-1 rounded-full text-slate-500 hover:bg-white';
-                edit.textContent = '✎ Modifier';
-                edit.setAttribute('data-bilan26-edit', '');
-                edit.addEventListener('click', function () { editText(i, p, date, actions); });
                 var actions = document.createElement('div');
                 actions.className = 'flex flex-wrap items-center gap-1';
                 var drop = document.createElement('button');
@@ -10155,7 +10325,10 @@
                 drop.textContent = '🗑 Supprimer';
                 drop.setAttribute('data-bilan26-edit', '');
                 drop.addEventListener('click', function () { setRemoved(i, true); });
-                actions.append(add, edit, drop);
+                actions.append(add, drop);
+                var openMoment = function () { if (!p.classList.contains('hidden')) editText(i, p, date, actions); };
+                tappable(p, openMoment);
+                tappable(date, openMoment);
                 if ((data.texts || {})['x' + i]) card.classList.add('hidden');
                 card.append(p, date, pics, actions);
                 $('cloud').appendChild(card);
@@ -10180,9 +10353,11 @@
                 removedBox.className = 'hidden bg-white rounded-2xl border border-slate-100 shadow-sm px-4 py-3 text-sm text-slate-600';
                 removedBox.innerHTML = '<summary class="cursor-pointer font-bold text-slate-800">Moments supprimés (<span id="bilan26-removed-count">0</span>)</summary><ul id="bilan26-removed-list" class="mt-2 divide-y divide-slate-100"></ul>';
                 makeEditable(nodes, data.texts || {});
+                if (grid) objectiveBlocks(grid, data.texts || (data.texts = {}));
+                sectionBlocks(data.texts || {});
                 var top = document.createElement('div');
                 top.className = 'flex justify-end';
-                top.appendChild(modeButton());
+                top.appendChild(modeButton('bilan26-edit-toggle'));
                 $('content').prepend(top);
                 sortMoments();
                 $('cloud').after(removedBox);
