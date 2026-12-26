@@ -607,6 +607,18 @@
             <!-- SOUS-ONGLET: BILAN 2026 (contenu privé, chargé depuis Firebase) -->
             <div id="subtab-bilan-2026" class="subtab-content space-y-6">
                 <div id="bilan26-content" class="space-y-6"></div>
+                <div id="bilan26-crop" class="hidden fixed inset-0 m-0! z-[105] bg-slate-900/80 items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Recadrer la photo">
+                    <div class="w-full max-w-lg rounded-2xl bg-white p-4 space-y-3">
+                        <h3 class="font-bold text-slate-800">Recadrer la photo</h3>
+                        <div class="h-[55vh]"><img id="bilan26-crop-img" alt="Photo à recadrer" class="block max-w-full"></div>
+                        <p class="text-xs text-slate-500">Déplace ou redimensionne le cadre. La partie hors du cadre ne sera pas gardée.</p>
+                        <div class="flex flex-wrap justify-end gap-2">
+                            <button type="button" id="bilan26-crop-cancel" class="text-sm font-semibold px-3 py-2 rounded-xl text-slate-500">Annuler</button>
+                            <button type="button" id="bilan26-crop-full" class="text-sm font-semibold px-3 py-2 rounded-xl border border-slate-200 text-slate-700"></button>
+                            <button type="button" id="bilan26-crop-ok" class="text-sm font-semibold px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white">Recadrer</button>
+                        </div>
+                    </div>
+                </div>
                 <div id="bilan26-toast" role="status" aria-live="polite" class="hidden fixed bottom-4 left-4 right-4 m-0! mx-auto! max-w-md z-[110] items-start gap-3 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-lg">
                     <span id="bilan26-toast-text" class="flex-1"></span>
                     <button type="button" id="bilan26-toast-close" aria-label="Fermer le message" class="text-lg leading-none">×</button>
@@ -9470,7 +9482,15 @@
                         };
                     } catch (e) { unavailable(); }
                 });
-                wrap.append(img, x);
+                var cut = document.createElement('button');
+                cut.type = 'button';
+                cut.setAttribute('aria-label', 'Recadrer cette photo');
+                cut.textContent = '✂';
+                cut.className = 'absolute top-1 left-1 w-6 h-6 rounded-full bg-slate-900/60 hover:bg-slate-900/85 text-white text-sm leading-none';
+                cut.addEventListener('click', function () {
+                    openCrop(photo.url, null, function (url) { replacePhoto(photo, url); });
+                });
+                wrap.append(img, x, cut);
                 return wrap;
             }
             function renderPhotos() {
@@ -9523,7 +9543,7 @@
                     // On ne marque la photo que si elle n'a pas été retirée entre-temps.
                     var st = store('readwrite');
                     var q = st.get(record.id);
-                    q.onsuccess = function () { if (q.result) { q.result.sync = true; st.put(q.result); } };
+                    q.onsuccess = function () { if (q.result && q.result.url === record.url) { q.result.sync = true; delete q.result.pending; st.put(q.result); } };
                 }).catch(syncFailed);
             }
             function apply(m, shared, done) {
@@ -9533,6 +9553,8 @@
                         if (mine.length) push(m, mine[0]);
                         return done();
                     }
+                    var waiting = mine.filter(function (p) { return p.pending; })[0];
+                    if (waiting) { push(m, waiting); return done(); } // recadrage pas encore envoyé
                     var tx = db.transaction('ph', 'readwrite'), st = tx.objectStore('ph');
                     var same = mine.filter(function (p) { return p.url === shared.url; })[0];
                     mine.forEach(function (p) {
@@ -9614,6 +9636,53 @@
                     });
                 });
             }
+            // Fenêtre de recadrage (Cropper.js, déjà chargé par l'application).
+            var cropper = null, cropDone = null, cropKeep = null;
+            function closeCrop() {
+                if (cropper) { cropper.destroy(); cropper = null; }
+                cropDone = cropKeep = null;
+                $('crop-img').onload = null;
+                $('crop-img').removeAttribute('src');
+                $('crop').classList.replace('flex', 'hidden');
+            }
+            // keep = action « sans recadrer » (seulement à l'ajout), done = reçoit la photo recadrée.
+            function openCrop(url, keep, done) {
+                if (typeof Cropper === 'undefined') {
+                    message('Le recadrage n’est pas disponible pour le moment.');
+                    if (keep) keep();
+                    return;
+                }
+                closeCrop();
+                hideToast();
+                cropDone = done; cropKeep = keep;
+                $('crop-full').textContent = 'Garder entière';
+                $('crop-full').classList.toggle('hidden', !keep);
+                $('crop').classList.replace('hidden', 'flex');
+                $('crop-img').onload = function () {
+                    cropper = new Cropper($('crop-img'), { viewMode: 1, autoCropArea: 1, background: false, dragMode: 'move' });
+                };
+                $('crop-img').src = url;
+            }
+            $('crop-cancel').addEventListener('click', closeCrop);
+            $('crop-full').addEventListener('click', function () { var keep = cropKeep; closeCrop(); if (keep) keep(); });
+            $('crop-ok').addEventListener('click', function () {
+                if (!cropper) return;
+                var url = cropper.getCroppedCanvas({ maxWidth: 1200, maxHeight: 1200, fillColor: '#fff' }).toDataURL('image/jpeg', 0.82);
+                var done = cropDone;
+                closeCrop();
+                if (done) done(url);
+            });
+            // La nouvelle version remplace l'ancienne ; "pending" la protège tant qu'elle n'est pas envoyée.
+            function replacePhoto(photo, url) {
+                if (!db) return;
+                try {
+                    var record = { id: photo.id, m: photo.m, url: url, pending: true };
+                    var tx = db.transaction('ph', 'readwrite');
+                    tx.objectStore('ph').put(record);
+                    tx.oncomplete = function () { renderPhotos(); push(record.m, record, true); };
+                    tx.onabort = function () { message('La photo recadrée n’a pas pu être enregistrée.'); };
+                } catch (e) { unavailable(); }
+            }
             function save(moment, url) {
                 try {
                     var tx = db.transaction('ph', 'readwrite');
@@ -9624,7 +9693,7 @@
                 } catch (e) { unavailable(); }
             }
             function closeLightbox() { if ($('lightbox')) $('lightbox').classList.replace('flex', 'hidden'); }
-            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeLightbox(); });
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeLightbox(); closeCrop(); } });
 
             // Modification du texte d'un moment, enregistrée dans le Firebase privé.
             function editText(i, p, actions) {
@@ -9679,6 +9748,7 @@
                 return t.content;
             }
             window.bilan26Clear = function () {
+                closeCrop();
                 items = []; cards = []; addButtons = [];
                 $('content').textContent = '';
             };
@@ -9736,7 +9806,9 @@
                 this.value = '';
                 if (!file || moment === null) return;
                 if (!db) { message('Les photos ne sont pas encore disponibles. Réessaie dans un instant.'); return; }
-                prepare(file).then(function (url) { save(moment, url); })
+                prepare(file).then(function (url) {
+                    openCrop(url, function () { save(moment, url); }, function (cropped) { save(moment, cropped); });
+                })
                     .catch(function (err) { message(err.message); });
             });
             $('file').accept = 'image/*,.heic,.heif';
