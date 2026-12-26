@@ -9469,6 +9469,7 @@
                 x.type = 'button';
                 x.setAttribute('aria-label', 'Retirer cette photo');
                 x.textContent = '×';
+                x.setAttribute('data-bilan26-edit', '');
                 x.className = 'absolute top-1 right-1 w-6 h-6 rounded-full bg-slate-900/60 hover:bg-slate-900/85 text-white text-sm leading-none';
                 x.addEventListener('click', function () {
                     try {
@@ -9486,6 +9487,7 @@
                 cut.type = 'button';
                 cut.setAttribute('aria-label', 'Recadrer cette photo');
                 cut.textContent = '✂';
+                cut.setAttribute('data-bilan26-edit', '');
                 cut.className = 'absolute top-1 left-1 w-6 h-6 rounded-full bg-slate-900/60 hover:bg-slate-900/85 text-white text-sm leading-none';
                 cut.addEventListener('click', function () {
                     openCrop(photo.url, null, function (url) { replacePhoto(photo, url); });
@@ -9511,6 +9513,7 @@
                             else { $('orphans-row').appendChild(thumb(photo)); orphans++; }
                         });
                         $('orphans').classList.toggle('hidden', orphans === 0);
+                        applyMode();
                     };
                     q.onerror = unavailable;
                 } catch (e) { unavailable(); }
@@ -9695,6 +9698,39 @@
             function closeLightbox() { if ($('lightbox')) $('lightbox').classList.replace('flex', 'hidden'); }
             document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeLightbox(); closeCrop(); } });
 
+            // Mode « Modifier » : sans lui, les moments s'affichent sans boutons de modification.
+            var editing = false;
+            function applyMode() {
+                $('content').querySelectorAll('[data-bilan26-edit]').forEach(function (el) {
+                    el.classList.toggle('hidden', !editing);
+                });
+                var toggle = $('edit-toggle');
+                if (toggle) {
+                    toggle.textContent = editing ? 'Terminer' : 'Modifier';
+                    toggle.setAttribute('aria-pressed', String(editing));
+                }
+                var box = $('removed');
+                if (box) box.classList.toggle('hidden', !editing || $('removed-count').textContent === '0');
+            }
+            function addModeToggle() {
+                var title = $('cloud').parentElement.querySelector('header h2');
+                if (!title) return;
+                var line = document.createElement('div');
+                line.className = 'flex flex-wrap items-center gap-3';
+                var toggle = document.createElement('button');
+                toggle.type = 'button';
+                toggle.id = 'bilan26-edit-toggle';
+                toggle.className = 'text-xs font-medium px-2.5 py-1 rounded-full border border-slate-200 text-slate-500 hover:bg-white';
+                toggle.addEventListener('click', function () {
+                    editing = !editing;
+                    // En quittant le mode, les saisies encore ouvertes sont annulées.
+                    if (!editing) $('content').querySelectorAll('[data-bilan26-cancel]').forEach(function (b) { b.click(); });
+                    applyMode();
+                });
+                title.before(line);
+                line.append(title, toggle);
+            }
+
             // Suppression d'un moment : il est seulement masqué (texte et photo gardés), donc récupérable.
             function refreshRemoved() {
                 var box = $('removed'), list = $('removed-list');
@@ -9718,6 +9754,7 @@
                 });
                 box.classList.toggle('hidden', hidden === 0);
                 $('removed-count').textContent = hidden;
+                applyMode();
                 var title = $('cloud').parentElement.querySelector('header h2');
                 if (title) title.textContent = title.textContent.replace(/^\d+ moments?/, shown + (shown > 1 ? ' moments' : ' moment'));
             }
@@ -9776,6 +9813,7 @@
                         .catch(function (err) { message('Le moment n’a pas été enregistré (' + (err.code || err.message) + ').'); });
                 });
                 button('Annuler', 'bg-white border border-slate-200 text-slate-600', close);
+                row.lastChild.setAttribute('data-bilan26-cancel', '');
                 p.classList.add('hidden'); date.classList.add('hidden'); actions.classList.add('hidden');
                 p.after(box, when, row);
                 box.focus();
@@ -9840,6 +9878,7 @@
                 edit.type = 'button';
                 edit.className = 'text-xs font-semibold px-2 py-1 rounded-full text-slate-500 hover:bg-white';
                 edit.textContent = '✎ Modifier';
+                edit.setAttribute('data-bilan26-edit', '');
                 edit.addEventListener('click', function () { editText(i, p, date, actions); });
                 var actions = document.createElement('div');
                 actions.className = 'flex flex-wrap items-center gap-1';
@@ -9847,6 +9886,7 @@
                 drop.type = 'button';
                 drop.className = 'text-xs font-semibold px-2 py-1 rounded-full text-slate-500 hover:bg-white hover:text-rose-600';
                 drop.textContent = '🗑 Supprimer';
+                drop.setAttribute('data-bilan26-edit', '');
                 drop.addEventListener('click', function () { setRemoved(i, true); });
                 actions.append(add, edit, drop);
                 if ((data.texts || {})['x' + i]) card.classList.add('hidden');
@@ -9873,6 +9913,8 @@
                 removedBox.className = 'hidden bg-white rounded-2xl border border-slate-100 shadow-sm px-4 py-3 text-sm text-slate-600';
                 removedBox.innerHTML = '<summary class="cursor-pointer font-bold text-slate-800">Moments supprimés (<span id="bilan26-removed-count">0</span>)</summary><ul id="bilan26-removed-list" class="mt-2 divide-y divide-slate-100"></ul>';
                 $('cloud').after(removedBox);
+                editing = false;
+                addModeToggle();
                 refreshRemoved();
                 $('lightbox').addEventListener('click', closeLightbox);
                 if (dbFailed) unavailable(); else renderPhotos();
