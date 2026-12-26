@@ -362,8 +362,18 @@
         </button>
     </div>
 
+    <!-- Chargement : affiché tant que les données ne sont pas arrivées (jamais les valeurs par défaut) -->
+    <div id="data-loader" role="status" class="flex-1 flex flex-col justify-center items-center text-center px-4 py-16">
+        <div class="h-10 w-10 rounded-full border-4 border-indigo-100 border-t-indigo-500 animate-spin mb-4"></div>
+        <p class="text-sm text-slate-500">Chargement de tes données…</p>
+        <div id="data-loader-slow" class="hidden mt-4">
+            <p class="text-sm text-slate-500 mb-3">C'est plus long que prévu. Vérifie ta connexion.</p>
+            <button type="button" onclick="location.reload()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-5 py-2 rounded-xl text-sm">Réessayer</button>
+        </div>
+    </div>
+
     <!-- Main Content Area -->
-    <main id="app-content" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8">
+    <main id="app-content" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8">
         
         <!-- ================= PAGE : TABLEAU DE BORD (hors barre d'onglets : logo / photo) ================= -->
         <section id="dashboard" class="tab-content space-y-5">
@@ -1822,6 +1832,17 @@
             }
         });
 
+        // Loader : on = attente des données (contenu masqué), off = loader retiré.
+        let slowLoaderTimer = null;
+        const setDataLoader = (on) => {
+            const slow = document.getElementById('data-loader-slow');
+            document.getElementById('data-loader').classList.toggle('hidden', !on);
+            slow.classList.add('hidden');
+            clearTimeout(slowLoaderTimer);
+            if (on) slowLoaderTimer = setTimeout(() => slow.classList.remove('hidden'), 20000);
+        };
+        setDataLoader(true);
+
         // Ecouteur d'état d'authentification
         onAuthStateChanged(auth, (user) => {
             const loginBtn = document.getElementById('btn-login');
@@ -1856,8 +1877,9 @@
                 userAvatar.src = avatarSrc;
                 userAvatarMobile.src = avatarSrc;
                 
-                appContent.classList.remove('hidden');
+                appContent.classList.add('hidden');
                 loggedOutScreen.classList.add('hidden');
+                setDataLoader(true);
 
                 // Enregistrement spécifique par identifiant d'utilisateur (user.uid)
                 currentUserDocRef = doc(db, "users", user.uid);
@@ -1955,6 +1977,9 @@
                         }
 
                         window.__userDataLoaded = true;
+                        // Contenu révélé juste avant le rendu (les graphiques ont besoin d'être visibles).
+                        setDataLoader(false);
+                        appContent.classList.remove('hidden');
                         // Chaque affichage est protégé : si l'un plante (donnée inattendue), les autres
                         // et le tableau de bord s'affichent quand même.
                         [renderHabits, renderTodos, renderRecipes, renderMealPlanner, renderSportWeekPlanner,
@@ -1979,7 +2004,12 @@
                                 "plutôt que de risquer d'écraser tes données existantes.\n\n" +
                                 "Créer quand même un nouveau document avec les valeurs par défaut ?"
                             );
-                            if (confirmed) saveData();
+                            if (confirmed) {
+                                window.__userDataLoaded = true;
+                                setDataLoader(false);
+                                appContent.classList.remove('hidden');
+                                saveData();
+                            }
                         }).catch((err) => {
                             console.error("Vérification serveur impossible avant création du document par défaut :", err);
                         });
@@ -2013,6 +2043,7 @@
                 userInfo.classList.add('hidden');
                 userInfoMobile.classList.add('hidden');
                 
+                setDataLoader(false);
                 appContent.classList.add('hidden');
                 loggedOutScreen.classList.remove('hidden');
 
@@ -2256,7 +2287,8 @@
         }
 
         window.saveData = async function() {
-            if (!currentUserDocRef) return;
+            // Jamais d'écriture avant le chargement : cela écraserait les données par les valeurs par défaut.
+            if (!currentUserDocRef || !window.__userDataLoaded) return;
 
             const payload = buildDataPayload();
 
