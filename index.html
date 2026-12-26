@@ -9844,9 +9844,11 @@
                     var textTop = m.img ? y + ch - height - 14 : y + (ch - height) / 2;
                     if (m.img) {
                         var maxW = cw - 20, maxH = textTop - y - 20;
-                        var scale = Math.min(maxW / m.img.naturalWidth, maxH / m.img.naturalHeight);
-                        var iw = m.img.naturalWidth * scale, ih = m.img.naturalHeight * scale;
-                        ctx.drawImage(m.img, x + (cw - iw) / 2, y + 10 + (maxH - ih) / 2, iw, ih);
+                        // Photo recadrée en carré, au centre (la photo d’origine n’est pas modifiée).
+                        var side = Math.min(maxW, maxH);
+                        var cut = Math.min(m.img.naturalWidth, m.img.naturalHeight);
+                        ctx.drawImage(m.img, (m.img.naturalWidth - cut) / 2, (m.img.naturalHeight - cut) / 2, cut, cut,
+                            x + (cw - side) / 2, y + 10 + (maxH - side) / 2, side, side);
                     }
                     ctx.fillStyle = '#1e293b';
                     lines.forEach(function (line, k) { ctx.fillText(line, x + cw / 2, textTop + size + k * size * 1.25); });
