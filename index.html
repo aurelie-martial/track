@@ -9945,6 +9945,26 @@
                 } else download();
             }
             // --- Affiche « Merci » : mosaïque des photos choisies, sans aucun texte des moments ---
+            // Fonds proposés : fond, grand mot, petite ligne.
+            var THEMES = [
+                { name: 'Terracotta', bg: '#b85c43', word: '#fff7ed', line: '#ffedd5' },
+                { name: 'Crème', bg: '#f5ead9', word: '#a4472f', line: '#6b5344' },
+                { name: 'Vert sauge', bg: '#5f7a65', word: '#fdf9f0', line: '#e8efe6' },
+                { name: 'Bleu nuit', bg: '#1f2a4d', word: '#f6d998', line: '#dfe4f5' },
+                { name: 'Rose poudré', bg: '#f1d5d3', word: '#8c3b4a', line: '#6e4a50' }
+            ];
+            var themeIndex = 0;
+            // Police manuscrite chargée seulement quand on fabrique l'affiche.
+            var SCRIPT_URL = 'https://cdn.jsdelivr.net/npm/@fontsource/dancing-script@5/files/dancing-script-latin-700-normal.woff2';
+            var scriptFont = null;
+            function loadScriptFont() {
+                if (!scriptFont) {
+                    var face = new FontFace('Bilan26 Manuscrite', 'url(' + SCRIPT_URL + ')');
+                    scriptFont = face.load().then(function (loaded) { document.fonts.add(loaded); });
+                    scriptFont.catch(function () { scriptFont = null; });
+                }
+                return scriptFont;
+            }
             var squares = {}; // cadrages carrés choisis (photo -> image), gardés tant que la page reste ouverte
             var framing = null;
             function closeFraming() {
@@ -9991,8 +10011,26 @@
                     + '<div data-grid class="grid grid-cols-4 sm:grid-cols-5 gap-2"></div>'
                     + '<label class="block text-sm text-slate-500">Grand mot au centre<input data-word type="text" maxlength="30" value="Merci" class="mt-1 w-full rounded-xl border border-slate-200 p-2 text-base text-slate-800"></label>'
                     + '<label class="block text-sm text-slate-500">Petite ligne<input data-line type="text" maxlength="60" value="pour cette année 2026" class="mt-1 w-full rounded-xl border border-slate-200 p-2 text-base text-slate-800"></label>'
+                    + '<div class="text-sm text-slate-500">Couleur du fond<div data-themes class="mt-1 flex gap-3"></div></div>'
                     + '<div class="flex justify-end gap-2"><button type="button" data-cancel class="text-sm font-semibold px-3 py-2 rounded-xl border border-slate-200 text-slate-600">Annuler</button>'
                     + '<button type="button" data-ok class="text-sm font-semibold px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white">Télécharger l’affiche</button></div></div>';
+                THEMES.forEach(function (theme, n) {
+                    var swatch = document.createElement('button');
+                    swatch.type = 'button';
+                    swatch.className = 'w-9 h-9 rounded-full border border-slate-200';
+                    swatch.style.background = theme.bg;
+                    swatch.setAttribute('aria-label', theme.name);
+                    swatch.title = theme.name;
+                    var mark = function () {
+                        Array.prototype.forEach.call(swatch.parentElement.children, function (b, k) {
+                            b.style.boxShadow = k === themeIndex ? '0 0 0 3px #fff, 0 0 0 5px #6366f1' : '';
+                            b.setAttribute('aria-pressed', String(k === themeIndex));
+                        });
+                    };
+                    swatch.addEventListener('click', function () { themeIndex = n; mark(); });
+                    box.querySelector('[data-themes]').appendChild(swatch);
+                    if (n === THEMES.length - 1) mark();
+                });
                 var grid = box.querySelector('[data-grid]');
                 Array.prototype.forEach.call($('cloud').children, function (card) {
                     var photo = card.querySelector('img');
@@ -10033,9 +10071,11 @@
                     message('Préparation de l’affiche…', 'info');
                     var images = sources.map(function (src) { var img = new Image(); img.src = src; return img; });
                     var ready = images.map(function (img) { return img.decode(); });
-                    if (document.fonts) ready.push(document.fonts.load('800 200px "Plus Jakarta Sans"').catch(function () {}));
+                    var handwritten = true;
+                    ready.push(loadScriptFont().catch(function () { handwritten = false; }));
                     Promise.all(ready).then(function () {
-                        drawPoster(images, word, small).toBlob(function (blob) {
+                        if (!handwritten) message('La police manuscrite n’a pas pu être chargée : police de secours utilisée.');
+                        drawPoster(images, word, small, THEMES[themeIndex]).toBlob(function (blob) {
                             if (blob) savePdf(blob, 'affiche-merci-2026.jpg');
                             else message('L’affiche n’a pas pu être créée.');
                         }, 'image/jpeg', 0.92);
@@ -10044,12 +10084,12 @@
                 $('content').appendChild(box);
             }
             // Format A4 : uniquement des cases carrées, au-dessus et au-dessous d'un bandeau central.
-            function drawPoster(images, word, small) {
-                var W = 1654, H = 2339, minBand = 420, gap = 10;
+            function drawPoster(images, word, small, theme) {
+                var W = 1654, H = 2339, minBand = 480, gap = 26, frame = 8;
                 var canvas = document.createElement('canvas');
                 canvas.width = W; canvas.height = H;
                 var ctx = canvas.getContext('2d');
-                ctx.fillStyle = '#fff';
+                ctx.fillStyle = theme.bg;
                 ctx.fillRect(0, 0, W, H);
                 // Nombre de colonnes qui donne les plus grands carrés.
                 var n = images.length, best = null;
@@ -10068,19 +10108,27 @@
                     for (var c = 0; c < count; c++) {
                         var img = images[at++];
                         var cut = Math.min(img.naturalWidth, img.naturalHeight);
-                        ctx.drawImage(img, (img.naturalWidth - cut) / 2, (img.naturalHeight - cut) / 2, cut, cut, x + c * (side + gap), y, side, side);
+                        var left = x + c * (side + gap);
+                        // Liseré blanc et ombre légère, comme un tirage photo.
+                        ctx.shadowColor = 'rgba(0,0,0,0.22)';
+                        ctx.shadowBlur = 18;
+                        ctx.shadowOffsetY = 8;
+                        ctx.fillStyle = '#fff';
+                        ctx.fillRect(left, y, side, side);
+                        ctx.shadowColor = 'transparent';
+                        ctx.drawImage(img, (img.naturalWidth - cut) / 2, (img.naturalHeight - cut) / 2, cut, cut, left + frame, y + frame, side - 2 * frame, side - 2 * frame);
                     }
                     y += side + gap;
                 }
                 if (topRows === rows) bandY = y - gap;
                 var middle = bandY + band / 2;
                 ctx.textAlign = 'center';
-                ctx.fillStyle = '#4f46e5';
-                ctx.font = '800 230px ' + PDF_FONT;
-                ctx.fillText(word, W / 2, middle + 40, W - 120);
-                ctx.fillStyle = '#475569';
-                ctx.font = '600 56px ' + PDF_FONT;
-                ctx.fillText(small, W / 2, middle + 150, W - 120);
+                ctx.fillStyle = theme.word;
+                ctx.font = '700 300px "Bilan26 Manuscrite", cursive';
+                ctx.fillText(word, W / 2, middle + 60, W - 160);
+                ctx.fillStyle = theme.line;
+                ctx.font = '600 52px ' + PDF_FONT;
+                ctx.fillText(small, W / 2, middle + 180, W - 160);
                 return canvas;
             }
 
