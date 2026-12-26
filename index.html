@@ -9403,7 +9403,8 @@
     <script>
         // --- BILAN 2026 (sous-onglet du Todo) ---
         // Lecture seule : ne modifie aucune donnée du tracker et n'appelle jamais saveData().
-        // Les photos des moments vont dans une base IndexedDB à part ("bilan2026"), sur cet appareil.
+        // Les photos des moments sont gardées dans une base IndexedDB à part ("bilan2026") et synchronisées
+        // entre appareils dans le Firebase privé : un document par moment, users/{uid}/bilan/2026-photo-N.
         (function () {
             var items = [], big = [], limit = null;
             var colors = ['bg-pastel-green', 'bg-pastel-blue', 'bg-amber-50', 'bg-pastel-pink', 'bg-pastel-purple', 'bg-pastel-orange'];
@@ -9444,7 +9445,12 @@
                     try {
                         var tx = db.transaction('ph', 'readwrite');
                         tx.objectStore('ph').delete(photo.id);
-                        tx.oncomplete = renderPhotos;
+                        tx.oncomplete = function () {
+                            localPhotos(function (all) {
+                                push(photo.m, all.filter(function (p) { return p.m === photo.m; })[0] || null);
+                                renderPhotos();
+                            });
+                        };
                     } catch (e) { unavailable(); }
                 });
                 wrap.append(img, x);
@@ -9459,7 +9465,7 @@
                         $('orphans-row').textContent = '';
                         var orphans = 0;
                         addButtons.forEach(function (b) { b.classList.remove('hidden'); });
-                        q.result.forEach(function (photo) {
+                        q.result.sort(function (a, b) { return (b.sync ? 1 : 0) - (a.sync ? 1 : 0); }).forEach(function (photo) {
                             if (cards[photo.m]) {
                                 if (cards[photo.m].childElementCount) return; // une seule photo par moment
                                 cards[photo.m].appendChild(thumb(photo));
@@ -9472,6 +9478,67 @@
                     q.onerror = unavailable;
                 } catch (e) { unavailable(); }
             }
+            // --- Synchronisation entre appareils ---
+            var syncing = false;
+            function localPhotos(done) {
+                try {
+                    var q = store('readonly').getAll();
+                    q.onsuccess = function () { done(q.result); };
+                    q.onerror = unavailable;
+                } catch (e) { unavailable(); }
+            }
+            function syncFailed(err) {
+                console.warn('Synchronisation des photos impossible :', err);
+                message('Les photos ne se synchronisent pas pour le moment (' + (err.code || err.message) + ').');
+            }
+            // record = photo à envoyer, ou null pour signaler qu'elle a été retirée.
+            function push(m, record) {
+                var remote = window.bilan26Remote;
+                if (!remote) return;
+                var data = record ? { m: m, url: record.url } : { m: m, deleted: true };
+                remote.set(m, data).then(function () {
+                    if (!record) return;
+                    // On ne marque la photo que si elle n'a pas été retirée entre-temps.
+                    var st = store('readwrite');
+                    var q = st.get(record.id);
+                    q.onsuccess = function () { if (q.result) { q.result.sync = true; st.put(q.result); } };
+                }).catch(syncFailed);
+            }
+            function apply(m, shared, done) {
+                localPhotos(function (all) {
+                    var mine = all.filter(function (p) { return p.m === m; });
+                    if (!shared) { // jamais envoyée : cet appareil envoie la sienne
+                        if (mine.length) push(m, mine[0]);
+                        return done();
+                    }
+                    var tx = db.transaction('ph', 'readwrite'), st = tx.objectStore('ph');
+                    var same = mine.filter(function (p) { return p.url === shared.url; })[0];
+                    mine.forEach(function (p) {
+                        if (p.sync && p !== same) st.delete(p.id);
+                    });
+                    if (shared.url) {
+                        if (!same) st.add({ m: m, url: shared.url, sync: true });
+                        else if (!same.sync) { same.sync = true; st.put(same); }
+                    }
+                    tx.oncomplete = function () {
+                        var fresh = mine.filter(function (p) { return !p.sync; })[0];
+                        if (shared.deleted && fresh) push(m, fresh); // ajoutée hors connexion
+                        done();
+                    };
+                });
+            }
+            function sync() {
+                var remote = window.bilan26Remote;
+                if (!db || !remote || !items.length || syncing) return;
+                syncing = true;
+                var left = items.length;
+                function done() { if (--left === 0) { syncing = false; renderPhotos(); } }
+                items.forEach(function (_, m) {
+                    remote.get(m).then(function (shared) { apply(m, shared, done); })
+                        .catch(function (err) { syncFailed(err); done(); });
+                });
+            }
+
             // 1200 px maximum, JPEG 0,82
             function shrink(file, done) {
                 var url = URL.createObjectURL(file);
@@ -9547,8 +9614,9 @@
                         if (!url) { message('Une image n’a pas pu être lue.'); next(); return; }
                         try {
                             var tx = db.transaction('ph', 'readwrite');
-                            tx.objectStore('ph').add({ m: moment, url: url });
-                            tx.oncomplete = next;
+                            var record = { m: moment, url: url };
+                            var added = tx.objectStore('ph').add(record);
+                            tx.oncomplete = function () { record.id = added.result; push(moment, record); next(); };
                             tx.onabort = function () { message('La photo n’a pas pu être enregistrée (stockage plein ou bloqué).'); next(); };
                         } catch (e) { unavailable(); }
                     });
@@ -9562,7 +9630,7 @@
             try {
                 var req = indexedDB.open('bilan2026', 1);
                 req.onupgradeneeded = function () { req.result.createObjectStore('ph', { keyPath: 'id', autoIncrement: true }); };
-                req.onsuccess = function () { db = req.result; renderPhotos(); };
+                req.onsuccess = function () { db = req.result; renderPhotos(); sync(); };
                 req.onerror = unavailable;
             } catch (e) { unavailable(); }
 
@@ -9667,6 +9735,7 @@
             var retry = null;
             window.renderBilan2026Charts = function () {
                 if (!$('weight')) return;
+                sync();
                 drawWeight();
                 drawSessions();
                 // Si les données ne sont pas encore arrivées de Firebase, on redessine un peu plus tard.
@@ -9694,12 +9763,19 @@
             return data && data.version === 1 && typeof data.html === 'string' && Array.isArray(data.moments);
         }
         function show(data) {
+            const uid = getAuth(app).currentUser.uid;
+            const photoRef = (m) => doc(getFirestore(app), 'users', uid, 'bilan', '2026-photo-' + m);
+            window.bilan26Remote = {
+                get: async (m) => { const snap = await getDoc(photoRef(m)); return snap.exists() ? snap.data() : null; },
+                set: (m, data) => setDoc(photoRef(m), data)
+            };
             window.bilan26Show(data);
             status('');
             byId('import-label').classList.add('hidden');
         }
 
         onAuthStateChanged(getAuth(app), async (user) => {
+            window.bilan26Remote = null;
             window.bilan26Clear();
             byId('import-label').classList.add('hidden');
             ref = null;
