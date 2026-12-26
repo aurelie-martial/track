@@ -271,6 +271,10 @@
                                 <span class="w-4 text-center leading-none">📊</span>
                                 Tableau de bord
                             </button>
+                            <button type="button" onclick="openBilan()" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-2">
+                                <span class="w-4 text-center leading-none">✨</span>
+                                Bilan 2026
+                            </button>
                             <button type="button" onclick="openNotifModal()" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-2">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 11-6 0m6 0H9" />
@@ -319,11 +323,16 @@
                         </svg>
                         <span>Se connecter</span>
                     </button>
-                    <div id="user-info" class="hidden flex items-center gap-3">
-                        <img id="user-avatar" onclick="openDashboard()" class="w-8 h-8 rounded-full border border-indigo-200 cursor-pointer" src="" alt="Avatar" title="Tableau de bord">
-                        <button type="button" onclick="openDashboard()" class="text-xs text-slate-500 hover:text-indigo-600 underline font-medium">Tableau de bord</button>
-                        <button type="button" onclick="openNotifModal()" class="text-xs text-slate-500 hover:text-indigo-600 underline font-medium">Notifications</button>
-                        <button id="btn-logout" class="text-xs text-slate-500 hover:text-rose-500 underline font-medium">Déconnexion</button>
+                    <div id="user-info" class="hidden relative flex items-center">
+                        <button type="button" onclick="toggleDesktopDropdown()" class="flex items-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400" aria-label="Ouvrir le menu">
+                            <img id="user-avatar" class="w-10 h-10 rounded-full border-2 border-indigo-200 cursor-pointer" src="" alt="Avatar">
+                        </button>
+                        <div id="desktop-user-menu" class="hidden absolute right-0 top-full mt-3 w-72 bg-white rounded-2xl shadow-xl border border-slate-100 py-3 z-50">
+                            <button type="button" onclick="openDashboard()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">📊</span>Tableau de bord</button>
+                            <button type="button" onclick="openBilan()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">✨</span>Bilan 2026</button>
+                            <button type="button" onclick="openNotifModal()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">🔔</span>Notifications</button>
+                            <button id="btn-logout" type="button" onclick="closeUserMenus()" class="w-full text-left px-5 py-3 text-base text-rose-600 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">↪</span>Se déconnecter</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -363,7 +372,6 @@
                     <h2 class="text-xl sm:text-2xl font-bold text-slate-800">📊 Tableau de bord</h2>
                     <p id="dashboard-date" class="text-xs sm:text-sm text-slate-400 capitalize"></p>
                 </div>
-                <button type="button" onclick="closeDashboard()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap">← Retour</button>
             </div>
             <div id="dashboard-body" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
         </section>
@@ -497,9 +505,6 @@
                 <button onclick="switchTodoSubTab('plan-2026')" id="btn-subtab-plan-2026" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
                     2026
                 </button>
-                <button onclick="switchTodoSubTab('bilan-2026')" id="btn-subtab-bilan-2026" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
-                    Bilan 2026
-                </button>
             </div>
 
             <!-- SOUS-ONGLET: TODO LIST -->
@@ -604,8 +609,12 @@
                     </div>
                 </div>
             </div>
-            <!-- SOUS-ONGLET: BILAN 2026 (contenu privé, chargé depuis Firebase) -->
-            <div id="subtab-bilan-2026" class="subtab-content space-y-6">
+        </section>
+
+        <!-- ================= PAGE : BILAN 2026 (ouverte depuis le menu du compte) ================= -->
+        <section id="bilan" class="tab-content">
+            <!-- BILAN 2026 (contenu privé, chargé depuis Firebase) -->
+            <div id="subtab-bilan-2026" class="space-y-6">
                 <div id="bilan26-content" class="space-y-6"></div>
                 <div id="bilan26-crop" class="hidden fixed inset-0 m-0! z-[105] bg-slate-900/80 items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Recadrer la photo">
                     <div class="w-full max-w-lg rounded-2xl bg-white p-4 space-y-3">
@@ -1796,6 +1805,14 @@
             menu.classList.toggle('hidden');
         };
 
+        window.toggleDesktopDropdown = () => {
+            document.getElementById('desktop-user-menu').classList.toggle('hidden');
+        };
+        document.addEventListener('click', (e) => {
+            const userInfo = document.getElementById('user-info');
+            if (userInfo && !userInfo.contains(e.target)) document.getElementById('desktop-user-menu').classList.add('hidden');
+        });
+
         // Fermer le menu déroulant mobile au clic à l'extérieur
         document.addEventListener('click', (e) => {
             const userInfoMobile = document.getElementById('user-info-mobile');
@@ -2815,10 +2832,11 @@
             }
 
             if (tabId === 'dashboard' && typeof renderDashboard === 'function') renderDashboard();
+            if (tabId === 'bilan' && typeof renderBilan2026Charts === 'function') renderBilan2026Charts();
 
             // Mémorise l'onglet actif pour le retrouver tel quel au prochain rechargement
             // de la page, plutôt que de toujours revenir sur le habit tracker.
-            if (tabId !== 'dashboard') { try { localStorage.setItem('lilytracker-active-tab', tabId); } catch (e) {} }
+            if (tabId !== 'dashboard' && tabId !== 'bilan') { try { localStorage.setItem('lilytracker-active-tab', tabId); } catch (e) {} }
 
             if (typeof updateImageWeightFooter === 'function') {
                 updateImageWeightFooter();
@@ -2883,9 +2901,6 @@
 
             if (subtabId === 'plan-2026' && typeof scrollGanttToCurrentMonth === 'function') {
                 requestAnimationFrame(scrollGanttToCurrentMonth);
-            }
-            if (subtabId === 'bilan-2026' && typeof renderBilan2026Charts === 'function') {
-                renderBilan2026Charts();
             }
         }
 
@@ -5450,8 +5465,18 @@
             document.getElementById('menu-notif-renew').classList.toggle('hidden', !(on && allowedHere));
         }
 
+        function closeUserMenus() {
+            ['mobile-user-menu', 'desktop-user-menu'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+        }
+
+        function openBilan() {
+            closeUserMenus();
+            switchTab('bilan');
+            window.scrollTo({ top: 0 });
+        }
+
         function openNotifModal() {
-            document.getElementById('mobile-user-menu').classList.add('hidden');
+            closeUserMenus();
             updateMenuNotifBox();
             document.getElementById('notif-modal').classList.remove('hidden');
         }
@@ -5462,8 +5487,7 @@
         window.dashboardPreviousTab = 'habit-tracker';
 
         function openDashboard() {
-            const menu = document.getElementById('mobile-user-menu');
-            if (menu) menu.classList.add('hidden');
+            closeUserMenus();
             const active = document.querySelector('.tab-content.active');
             if (active && active.id !== 'dashboard') window.dashboardPreviousTab = active.id;
             switchTab('dashboard');
