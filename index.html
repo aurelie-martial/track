@@ -619,6 +619,16 @@
                         </div>
                     </div>
                 </div>
+                <div id="bilan26-text" class="hidden fixed inset-0 m-0! z-[105] bg-slate-900/60 items-start justify-center p-4 pt-24" role="dialog" aria-modal="true" aria-label="Modifier le texte">
+                    <div class="w-full max-w-lg rounded-2xl bg-white p-4 space-y-3">
+                        <h3 class="font-bold text-slate-800">Modifier le texte</h3>
+                        <textarea id="bilan26-text-input" rows="5" maxlength="800" class="w-full rounded-xl border border-indigo-300 p-2 text-base text-slate-800"></textarea>
+                        <div class="flex justify-end gap-2">
+                            <button type="button" id="bilan26-text-cancel" class="text-sm font-semibold px-3 py-2 rounded-xl border border-slate-200 text-slate-600">Annuler</button>
+                            <button type="button" id="bilan26-text-ok" class="text-sm font-semibold px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white">Enregistrer</button>
+                        </div>
+                    </div>
+                </div>
                 <div id="bilan26-toast" role="status" aria-live="polite" class="hidden fixed bottom-4 left-4 right-4 m-0! mx-auto! max-w-md z-[110] items-start gap-3 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-lg">
                     <span id="bilan26-toast-text" class="flex-1"></span>
                     <button type="button" id="bilan26-toast-close" aria-label="Fermer le message" class="text-lg leading-none">×</button>
@@ -9717,7 +9727,7 @@
                 } catch (e) { unavailable(); }
             }
             function closeLightbox() { if ($('lightbox')) $('lightbox').classList.replace('flex', 'hidden'); }
-            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeLightbox(); closeCrop(); } });
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeLightbox(); closeCrop(); closeText(); } });
 
             // Mode « Modifier » : sans lui, les moments s'affichent sans boutons de modification.
             var editing = false;
@@ -9725,11 +9735,15 @@
                 $('content').querySelectorAll('[data-bilan26-edit]').forEach(function (el) {
                     el.classList.toggle('hidden', !editing);
                 });
-                var toggle = $('edit-toggle');
-                if (toggle) {
+                $('content').querySelectorAll('[data-bilan26-toggle]').forEach(function (toggle) {
                     toggle.textContent = editing ? 'Terminer' : 'Modifier';
                     toggle.setAttribute('aria-pressed', String(editing));
-                }
+                });
+                $('content').querySelectorAll('[data-bilan26-key]').forEach(function (span) {
+                    span.classList.toggle('outline', editing);
+                    OUTLINE.forEach(function (c) { span.classList.toggle(c, editing); });
+                    if (editing) span.setAttribute('tabindex', '0'); else span.removeAttribute('tabindex');
+                });
                 var box = $('removed');
                 if (box) box.classList.toggle('hidden', !editing || $('removed-count').textContent === '0');
             }
@@ -9738,18 +9752,176 @@
                 if (!title) return;
                 var line = document.createElement('div');
                 line.className = 'flex flex-wrap items-center gap-3';
+                var toggle = modeButton('bilan26-edit-toggle');
+                title.before(line);
+                var print = document.createElement('button');
+                print.type = 'button';
+                print.id = 'bilan26-print-button';
+                print.className = 'text-xs font-medium px-2.5 py-1 rounded-full border border-slate-200 text-slate-500 hover:bg-white';
+                print.textContent = '🖨 Imprimer';
+                print.addEventListener('click', printMoments);
+                line.append(title, toggle, print);
+            }
+
+            // Version imprimable : tous les moments affichés, avec leurs photos, sur une page A4.
+            var PRINT_CSS = '@page{size:A4 portrait;margin:8mm}'
+                + '#bilan26-print{display:none}'
+                + '@media print{'
+                + 'html,body.bilan26-printing{margin:0!important;padding:0!important;background:#fff!important;min-height:0!important}'
+                + 'body.bilan26-printing>*:not(#bilan26-print){display:none!important}'
+                + '#bilan26-print{display:block;height:276mm;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#1e293b;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+                + '#bilan26-print h1{height:11mm;margin:0;font-size:18pt;font-weight:800;text-align:center}'
+                + '.bilan26-print-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:51mm;gap:2mm}'
+                + '.bilan26-print-card{display:flex;flex-direction:column;justify-content:center;min-height:0;overflow:hidden;border:.3mm solid #e2e8f0;border-radius:2.5mm;padding:1.5mm;box-sizing:border-box;text-align:center;break-inside:avoid}'
+                + '.bilan26-print-photo{flex:1 1 0;min-height:0;position:relative;margin-bottom:1mm}'
+                + '.bilan26-print-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}'
+                + '.bilan26-print-card p{margin:0;font-size:7.5pt;line-height:1.2;font-weight:600;overflow-wrap:break-word}'
+                + '.bilan26-print-card span{font-size:6.5pt;color:#64748b}'
+                + '}';
+            var PRINT_COLORS = ['#eef2ff', '#ecfdf5', '#fffbeb', '#fff1f2', '#f0f9ff', '#faf5ff'];
+            function clearPrint() {
+                ['print', 'print-style'].forEach(function (id) { var el = $(id); if (el) el.remove(); });
+                document.body.classList.remove('bilan26-printing');
+            }
+            function printMoments() {
+                clearPrint();
+                var style = document.createElement('style');
+                style.id = 'bilan26-print-style';
+                style.textContent = PRINT_CSS;
+                var sheet = document.createElement('div');
+                sheet.id = 'bilan26-print';
+                var heading = document.createElement('h1');
+                var h2 = $('cloud').parentElement.querySelector('header h2');
+                heading.textContent = h2 ? h2.textContent.trim() : 'Mes moments';
+                var grid = document.createElement('div');
+                grid.className = 'bilan26-print-grid';
+                var images = [];
+                Array.prototype.forEach.call($('cloud').children, function (card, n) {
+                    if (card.classList.contains('hidden')) return;
+                    var box = document.createElement('div');
+                    box.className = 'bilan26-print-card';
+                    box.style.background = PRINT_COLORS[n % PRINT_COLORS.length];
+                    var photo = card.querySelector('img');
+                    if (photo) {
+                        var frame = document.createElement('div');
+                        frame.className = 'bilan26-print-photo';
+                        var img = document.createElement('img');
+                        img.src = photo.src;
+                        img.alt = '';
+                        frame.appendChild(img);
+                        box.appendChild(frame);
+                        images.push(img);
+                    }
+                    var title = document.createElement('p');
+                    title.textContent = card.querySelector('p').textContent;
+                    var date = document.createElement('span');
+                    date.textContent = card.querySelector('p + span').textContent;
+                    box.append(title, date);
+                    grid.appendChild(box);
+                });
+                sheet.append(heading, grid);
+                document.head.appendChild(style);
+                document.body.appendChild(sheet);
+                document.body.classList.add('bilan26-printing');
+                Promise.all(images.map(function (img) { return img.decode().catch(function () {}); }))
+                    .then(function () { window.print(); });
+            }
+            window.addEventListener('afterprint', function () { setTimeout(clearPrint, 1000); });
+
+            // Rangement chronologique d'après la date saisie (« Mars », « 12 avril »...). Sans mois reconnu : à la fin.
+            var SEASONS = { hiver: 1, printemps: 4, ete: 7, automne: 10 };
+            var MONTH_NAMES = ['janv', 'fevr', 'mars', 'avr', 'mai', 'juin', 'juil', 'aout', 'sept', 'oct', 'nov', 'dec'];
+            function dateRank(text) {
+                var t = (text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                var day = parseInt((t.match(/^\s*(\d{1,2})(?!\d)/) || [])[1], 10) || 0;
+                var words = t.match(/[a-z]+/g) || [];
+                for (var i = 0; i < words.length; i++) {
+                    for (var m = 0; m < 12; m++) if (words[i].indexOf(MONTH_NAMES[m]) === 0) return (m + 1) * 100 + day;
+                    if (SEASONS[words[i]]) return SEASONS[words[i]] * 100 + day;
+                }
+                var num = t.match(/^\s*(\d{1,2})\/(\d{1,2})/);
+                return num ? +num[2] * 100 + +num[1] : 9999;
+            }
+            function sortMoments() {
+                cards.map(function (pics, i) {
+                    var card = pics.parentElement;
+                    return { card: card, i: i, rank: dateRank(card.querySelector('p + span').textContent) };
+                }).sort(function (a, b) { return a.rank - b.rank || a.i - b.i; })
+                    .forEach(function (x) { $('cloud').appendChild(x.card); });
+            }
+
+            // Tous les autres textes du bilan : repérés par leur position dans le contenu enregistré.
+            var OUTLINE = ['outline-1', 'outline-dashed', 'outline-indigo-400', 'rounded', 'cursor-pointer'];
+            var edited = null;
+            function textNodes() {
+                var walker = document.createTreeWalker($('content'), NodeFilter.SHOW_TEXT), list = [], node;
+                while ((node = walker.nextNode())) {
+                    // Les symboles seuls (coches, « + ») ne sont pas des textes à modifier.
+                    if (/[0-9A-Za-zÀ-ÿ]/.test(node.nodeValue)) list.push(node);
+                }
+                return list;
+            }
+            // Ajuste la barre voisine quand on modifie un « 85 % » ou un « 7 / 10 ».
+            function updateBar(span) {
+                var match = span.textContent.trim().match(/^(\d+(?:[.,]\d+)?)\s*(%|\/\s*10)$/);
+                var before = span.parentElement.previousElementSibling;
+                var fill = before && before.firstElementChild;
+                if (!match || !fill || !fill.style.width) return;
+                var value = parseFloat(match[1].replace(',', '.')) * (match[2] === '%' ? 1 : 10);
+                fill.style.width = Math.min(100, value) + '%';
+            }
+            function makeEditable(nodes, saved) {
+                nodes.forEach(function (node, n) {
+                    if (!node.isConnected) return;
+                    var span = document.createElement('span');
+                    span.setAttribute('data-bilan26-key', 't' + n);
+                    node.before(span);
+                    span.appendChild(node);
+                    if (saved['t' + n]) { node.nodeValue = saved['t' + n]; updateBar(span); }
+                    span.addEventListener('click', function (e) { openText(span, e); });
+                    span.addEventListener('keydown', function (e) { if (e.key === 'Enter') openText(span, e); });
+                });
+            }
+            function openText(span, e) {
+                if (!editing) return;
+                e.preventDefault(); // n'ouvre pas le bloc dépliable en même temps
+                edited = span;
+                hideToast();
+                $('text-input').value = span.textContent.trim();
+                $('text').classList.replace('hidden', 'flex');
+                $('text-input').focus();
+            }
+            function closeText() { edited = null; $('text').classList.replace('flex', 'hidden'); }
+            $('text-cancel').addEventListener('click', closeText);
+            $('text-ok').addEventListener('click', function () {
+                var span = edited, text = $('text-input').value.trim(), remote = window.bilan26Remote;
+                if (!span) return;
+                if (!text) { message('Le texte ne peut pas être vide.'); return; }
+                if (!remote) { message('Impossible d’enregistrer : tu n’es pas connectée.'); return; }
+                closeText();
+                if (text === span.textContent.trim()) return;
+                span.textContent = text;
+                updateBar(span);
+                message('Enregistrement du texte…', 'info');
+                remote.setField(span.getAttribute('data-bilan26-key'), text).then(function () { message('Texte enregistré.', 'ok'); })
+                    .catch(function (err) { message('Le texte n’a pas été enregistré (' + (err.code || err.message) + ').'); });
+            });
+            function modeButton(id) {
                 var toggle = document.createElement('button');
                 toggle.type = 'button';
-                toggle.id = 'bilan26-edit-toggle';
+                if (id) toggle.id = id;
+                toggle.setAttribute('data-bilan26-toggle', '');
                 toggle.className = 'text-xs font-medium px-2.5 py-1 rounded-full border border-slate-200 text-slate-500 hover:bg-white';
                 toggle.addEventListener('click', function () {
                     editing = !editing;
                     // En quittant le mode, les saisies encore ouvertes sont annulées.
-                    if (!editing) $('content').querySelectorAll('[data-bilan26-cancel]').forEach(function (b) { b.click(); });
+                    if (!editing) {
+                        closeText();
+                        $('content').querySelectorAll('[data-bilan26-cancel]').forEach(function (b) { b.click(); });
+                    }
                     applyMode();
                 });
-                title.before(line);
-                line.append(title, toggle);
+                return toggle;
             }
 
             // Suppression d'un moment : il est seulement masqué (texte et photo gardés), donc récupérable.
@@ -9777,6 +9949,7 @@
                 $('removed-count').textContent = hidden;
                 applyMode();
                 var title = $('cloud').parentElement.querySelector('header h2');
+                if (title) title = title.querySelector('[data-bilan26-key]') || title;
                 if (title) title.textContent = title.textContent.replace(/^\d+ moments?/, shown + (shown > 1 ? ' moments' : ' moment'));
             }
             function setRemoved(i, removed) {
@@ -9829,6 +10002,7 @@
                     p.textContent = text;
                     date.textContent = day;
                     close();
+                    sortMoments();
                     message('Enregistrement du moment…', 'info');
                     remote.setText(i, text, day).then(function () { message('Moment enregistré.', 'ok'); })
                         .catch(function (err) { message('Le moment n’a pas été enregistré (' + (err.code || err.message) + ').'); });
@@ -9854,6 +10028,8 @@
             }
             window.bilan26Clear = function () {
                 closeCrop();
+                closeText();
+                clearPrint();
                 items = []; cards = []; addButtons = [];
                 $('content').textContent = '';
             };
@@ -9862,6 +10038,8 @@
                 items = data.moments; big = data.big || []; limit = data.weightLimit || null;
                 $('content').appendChild(clean(data.html));
                 $('file').multiple = false;
+                $('cloud').className = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 items-start gap-2.5';
+                var nodes = textNodes();
                 var lead = $('content').querySelector('p.max-w-2xl');
                 if (lead) lead.remove();
                 // Retraits demandés dans la section « Mon corps »
@@ -9879,7 +10057,7 @@
                 $('photo-note').textContent = '';
             items.forEach(function (text, i) {
                 var card = document.createElement('div');
-                card.className = 'break-inside-avoid mb-2.5 rounded-2xl border border-slate-100 p-3 flex flex-col gap-2 ' + colors[(i * 5) % 6] + ' ' + tilts[i % 4];
+                card.className = 'min-w-0 break-words rounded-2xl border border-slate-100 p-3 flex flex-col gap-2 ' + colors[(i * 5) % 6] + ' ' + tilts[i % 4];
                 var p = document.createElement('p');
                 p.className = 'font-semibold leading-snug text-slate-800 ' + (big.indexOf(i) >= 0 ? 'text-base' : 'text-sm');
                 var saved = (data.texts || {})[i];
@@ -9933,6 +10111,12 @@
                 removedBox.id = 'bilan26-removed';
                 removedBox.className = 'hidden bg-white rounded-2xl border border-slate-100 shadow-sm px-4 py-3 text-sm text-slate-600';
                 removedBox.innerHTML = '<summary class="cursor-pointer font-bold text-slate-800">Moments supprimés (<span id="bilan26-removed-count">0</span>)</summary><ul id="bilan26-removed-list" class="mt-2 divide-y divide-slate-100"></ul>';
+                makeEditable(nodes, data.texts || {});
+                var top = document.createElement('div');
+                top.className = 'flex justify-end';
+                top.appendChild(modeButton());
+                $('content').prepend(top);
+                sortMoments();
                 $('cloud').after(removedBox);
                 editing = false;
                 addModeToggle();
@@ -10091,6 +10275,7 @@
             window.bilan26Remote = {
                 get: async (m) => { const snap = await getDoc(photoRef(m)); return snap.exists() ? snap.data() : null; },
                 set: (m, data) => setDoc(photoRef(m), data),
+                setField: (key, value) => setDoc(textsRef, { [key]: value }, { merge: true }),
                 setText: (m, text, date) => setDoc(textsRef, { [m]: text, ['d' + m]: date }, { merge: true }),
                 setRemoved: (m, removed) => setDoc(textsRef, { ['x' + m]: removed }, { merge: true })
             };
