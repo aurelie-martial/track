@@ -9458,8 +9458,13 @@
                         cards.forEach(function (c) { c.textContent = ''; });
                         $('orphans-row').textContent = '';
                         var orphans = 0;
+                        addButtons.forEach(function (b) { b.classList.remove('hidden'); });
                         q.result.forEach(function (photo) {
-                            if (cards[photo.m]) cards[photo.m].appendChild(thumb(photo));
+                            if (cards[photo.m]) {
+                                if (cards[photo.m].childElementCount) return; // une seule photo par moment
+                                cards[photo.m].appendChild(thumb(photo));
+                                addButtons[photo.m].classList.add('hidden');
+                            }
                             else { $('orphans-row').appendChild(thumb(photo)); orphans++; }
                         });
                         $('orphans').classList.toggle('hidden', orphans === 0);
@@ -9506,6 +9511,12 @@
                 window.bilan26Clear();
                 items = data.moments; big = data.big || []; limit = data.weightLimit || null;
                 $('content').appendChild(clean(data.html));
+                $('file').multiple = false;
+                var lead = $('content').querySelector('p.max-w-2xl');
+                if (lead) lead.textContent = 'bien joué meuf';
+                var intro = $('cloud').parentElement.querySelector('header p');
+                if (intro) intro.remove();
+                $('photo-note').textContent = '';
             items.forEach(function (text, i) {
                 var card = document.createElement('div');
                 card.className = 'break-inside-avoid mb-2.5 rounded-2xl border border-slate-100 p-3 flex flex-col gap-2 ' + colors[(i * 5) % 6] + ' ' + tilts[i % 4];
@@ -9527,7 +9538,7 @@
 
             $('file').addEventListener('change', function () {
                 var moment = target;
-                var files = Array.prototype.slice.call(this.files);
+                var files = Array.prototype.slice.call(this.files, 0, 1);
                 this.value = '';
                 (function next() {
                     var file = files.shift();
@@ -9685,7 +9696,7 @@
         function show(data) {
             window.bilan26Show(data);
             status('');
-            importButton('Remplacer par un autre fichier');
+            byId('import-label').classList.add('hidden');
         }
 
         onAuthStateChanged(getAuth(app), async (user) => {
