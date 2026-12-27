@@ -1,5 +1,5 @@
 const { onSchedule } = require('firebase-functions/v2/scheduler');
-const { initializeApp } = require('firebase-admin/app');
+const { initializeApp, getApps } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
 const { parisNow, composeMenu } = require('./menu');
@@ -7,6 +7,7 @@ const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const { timingSafeEqual } = require('node:crypto');
 const { todayKeys, todayList, applyTick, daySummary } = require('./widget');
+const { todoSummary } = require('./jkme');
 
 const WIDGET_CODE = defineSecret('WIDGET_CODE');
 
@@ -72,4 +73,19 @@ exports.widgetHabitudes = onRequest({ region: 'europe-west1', secrets: [WIDGET_C
     });
     if (!result) { res.status(404).json({ error: 'habitude' }); return; }
     res.json(result);
+});
+
+// Widget « Todo JKME » du bureau : lecture seule de la base du projet JKME (le compte de service de
+// la fonction y a le rôle de lecteur). Protégé par le même code secret.
+exports.widgetJkme = onRequest({ region: 'europe-west1', secrets: [WIDGET_CODE], invoker: 'public', maxInstances: 2 }, async (req, res) => {
+    if (!goodCode(req.get('x-widget-code'), WIDGET_CODE.value().trim())) { res.status(401).json({ error: 'code' }); return; }
+    if (req.method !== 'GET') { res.status(405).json({ error: 'demande' }); return; }
+    const jkme = getApps().find(a => a.name === 'jkme') || initializeApp({ projectId: 'jkme-5bad3' }, 'jkme');
+    try {
+        const data = (await getFirestore(jkme).doc('users/jkme-shared').get()).data() || {};
+        res.json(todoSummary(data.tasks, todayKeys().iso));
+    } catch (error) {
+        console.error(error);
+        res.status(502).json({ error: 'jkme' });
+    }
 });
