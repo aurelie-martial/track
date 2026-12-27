@@ -36,4 +36,28 @@ function todoSummary(tasks, today) {
     };
 }
 
-module.exports = { todoSummary };
+// Planning éditorial écrit dans la page JKME (IG_CAL_PLAN) : [date, statut, format, titre].
+function parsePlan(html) {
+    const block = (/const IG_CAL_PLAN = \[([\s\S]*?)\n\s*\];/.exec(html) || [])[1] || '';
+    return [...block.matchAll(/\['(\d{4}-\d{2}-\d{2})','(\w+)','([^']*)','((?:[^'\\]|\\.)*)'\]/g)]
+        .map(([, date, status, format, title]) => ({ date, status, format, title: title.replace(/\\(.)/g, '$1') }));
+}
+
+// Posts à venir, comme le calendrier Instagram de JKME : ceux de l'appli (leur propre statut),
+// puis les lignes du planning qui n'ont pas encore de post dans l'appli. Les publiés sont retirés.
+function upcomingPosts(posts, plan, today) {
+    const inApp = {}, seen = {}, out = [];
+    for (const p of posts || []) {
+        if (!p || !p.pubDate) continue;
+        inApp[p.pubDate] = (inApp[p.pubDate] || 0) + 1;
+        const title = String(p.menuName || '').trim() || String(p.caption || '').trim().slice(0, 40) || '(sans légende)';
+        out.push({ date: p.pubDate, status: p.status || 'draft', title });
+    }
+    for (const row of plan) {
+        seen[row.date] = (seen[row.date] || 0) + 1;
+        if (seen[row.date] > (inApp[row.date] || 0)) out.push({ date: row.date, status: row.status, title: row.title });
+    }
+    return out.filter(p => p.date >= today && p.status !== 'published').sort((a, b) => a.date.localeCompare(b.date));
+}
+
+module.exports = { todoSummary, parsePlan, upcomingPosts };

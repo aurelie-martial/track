@@ -7,7 +7,7 @@ const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const { timingSafeEqual } = require('node:crypto');
 const { todayKeys, todayList, applyTick, daySummary } = require('./widget');
-const { todoSummary } = require('./jkme');
+const { todoSummary, parsePlan, upcomingPosts } = require('./jkme');
 
 const WIDGET_CODE = defineSecret('WIDGET_CODE');
 
@@ -75,6 +75,19 @@ exports.widgetHabitudes = onRequest({ region: 'europe-west1', secrets: [WIDGET_C
     res.json(result);
 });
 
+// Le planning éditorial est relu sur la page JKME (publique), gardé dix minutes.
+let planCache = { at: 0, rows: [] };
+async function editorialPlan() {
+    if (Date.now() - planCache.at < 600000) return planCache.rows;
+    try {
+        const response = await fetch('https://aurelie-martial.github.io/jkme/index.html', { signal: AbortSignal.timeout(8000) });
+        if (response.ok) planCache = { at: Date.now(), rows: parsePlan(await response.text()) };
+    } catch (error) {
+        console.warn('planning JKME illisible', error.message);
+    }
+    return planCache.rows;
+}
+
 // Widget « Todo JKME » du bureau : lecture seule de la base du projet JKME (le compte de service de
 // la fonction y a le rôle de lecteur). Protégé par le même code secret.
 exports.widgetJkme = onRequest({ region: 'europe-west1', secrets: [WIDGET_CODE], invoker: 'public', maxInstances: 2 }, async (req, res) => {
@@ -83,7 +96,8 @@ exports.widgetJkme = onRequest({ region: 'europe-west1', secrets: [WIDGET_CODE],
     const jkme = getApps().find(a => a.name === 'jkme') || initializeApp({ projectId: 'jkme-5bad3' }, 'jkme');
     try {
         const data = (await getFirestore(jkme).doc('users/jkme-shared').get()).data() || {};
-        res.json(todoSummary(data.tasks, todayKeys().iso));
+        const today = todayKeys().iso;
+        res.json({ ...todoSummary(data.tasks, today), posts: upcomingPosts(data.igPosts, await editorialPlan(), today) });
     } catch (error) {
         console.error(error);
         res.status(502).json({ error: 'jkme' });
