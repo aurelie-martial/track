@@ -9478,6 +9478,16 @@
             if (typeof renderSavings === 'function') renderSavings();
         }
 
+        // Liens du widget Mac : .../track/#habits, #sport, #meals ou #todo ouvrent directement
+        // la page voulue. Le repère est ensuite retiré pour qu'un second clic fonctionne aussi.
+        function openFromLink() {
+            const target = location.hash.slice(1);
+            if (!['habits', 'sport', 'meals', 'todo'].includes(target)) return;
+            openFromDashboard(target);
+            history.replaceState(null, '', location.pathname + location.search);
+        }
+        window.addEventListener('hashchange', openFromLink);
+
         window.onload = function() {
             // Rouvre l'onglet où l'on était avant le rechargement (sauvegardé dans le
             // navigateur), plutôt que de toujours revenir sur le habit tracker.
@@ -9504,6 +9514,7 @@
             const budgetDateEl = document.getElementById('new-budget-date');
             if (budgetDateEl) budgetDateEl.value = todayISO;
             refreshBudgetCategoryOptions();
+            openFromLink();
         }
     </script>
     <script>
