@@ -50,7 +50,12 @@ function daySummary(data, t) {
     const manual = (data.sportWeekDone || {})[t.iso];
     const done = planned && (manual === true || (manual !== false && (data.sportActivities || []).some(a => a.date === t.iso)));
     const meals = (data.mealPlans || {})[t.iso] || {};
+    // Bloc(s) de la To Do dont le nom contient « prio » : les tâches pas encore cochées.
+    const prioBlocks = Object.keys(data.todoData || {}).filter(name => /prio/i.test(name));
+    const prio = prioBlocks.length ? prioBlocks.flatMap(name => data.todoData[name] || [])
+        .filter(task => task && !task.completed && String(task.text || '').trim()).map(task => String(task.text).trim()) : null;
     return {
+        prio,
         habits: {
             done: others.filter(h => h.state === 'done').length,
             missed: others.filter(h => h.state === 'missed').length,
