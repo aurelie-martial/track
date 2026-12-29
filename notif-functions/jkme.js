@@ -43,9 +43,9 @@ function parsePlan(html) {
         .map(([, date, status, format, title]) => ({ date, status, format, title: title.replace(/\\(.)/g, '$1') }));
 }
 
-// Posts à venir, comme le calendrier Instagram de JKME : ceux de l'appli (leur propre statut),
-// puis les lignes du planning qui n'ont pas encore de post dans l'appli. Les publiés sont retirés.
-function upcomingPosts(posts, plan, today) {
+// Tous les posts, comme le calendrier Instagram de JKME : ceux de l'appli (leur propre statut),
+// puis les lignes du planning qui n'ont pas encore de post dans l'appli.
+function allPosts(posts, plan) {
     const inApp = {}, seen = {}, out = [];
     for (const p of posts || []) {
         if (!p || !p.pubDate) continue;
@@ -57,7 +57,13 @@ function upcomingPosts(posts, plan, today) {
         seen[row.date] = (seen[row.date] || 0) + 1;
         if (seen[row.date] > (inApp[row.date] || 0)) out.push({ date: row.date, status: row.status, title: row.title });
     }
-    return out.filter(p => p.date >= today && p.status !== 'published').sort((a, b) => a.date.localeCompare(b.date));
+    return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-module.exports = { todoSummary, parsePlan, upcomingPosts };
+// Posts à venir : les publiés sont retirés.
+const upcomingPosts = (posts, plan, today) => allPosts(posts, plan).filter(p => p.date >= today && p.status !== 'published');
+
+// Pour le calendrier du widget : date et statut seulement.
+const calendarDays = (posts, plan) => allPosts(posts, plan).map(p => ({ date: p.date, status: p.status }));
+
+module.exports = { todoSummary, parsePlan, upcomingPosts, calendarDays };

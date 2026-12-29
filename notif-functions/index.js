@@ -7,7 +7,7 @@ const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const { timingSafeEqual } = require('node:crypto');
 const { todayKeys, todayList, applyTick, daySummary } = require('./widget');
-const { todoSummary, parsePlan, upcomingPosts } = require('./jkme');
+const { todoSummary, parsePlan, upcomingPosts, calendarDays } = require('./jkme');
 
 const WIDGET_CODE = defineSecret('WIDGET_CODE');
 
@@ -97,7 +97,8 @@ exports.widgetJkme = onRequest({ region: 'europe-west1', secrets: [WIDGET_CODE],
     try {
         const data = (await getFirestore(jkme).doc('users/jkme-shared').get()).data() || {};
         const today = todayKeys().iso;
-        res.json({ ...todoSummary(data.tasks, today), posts: upcomingPosts(data.igPosts, await editorialPlan(), today) });
+        const plan = await editorialPlan();
+        res.json({ ...todoSummary(data.tasks, today), posts: upcomingPosts(data.igPosts, plan, today), calendar: calendarDays(data.igPosts, plan) });
     } catch (error) {
         console.error(error);
         res.status(502).json({ error: 'jkme' });
