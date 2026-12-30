@@ -544,6 +544,14 @@
                     </button>
                 </div>
 
+                <!-- Roue de vie (toile d'araignée) -->
+                <div id="plan-wheels-card" class="hidden bg-white p-3 sm:p-6 rounded-2xl border border-slate-100 shadow-sm">
+                    <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <span class="w-2 h-5 bg-indigo-500 rounded-xs inline-block"></span> Ma roue de vie
+                    </h3>
+                    <div id="plan-wheels"></div>
+                </div>
+
                 <!-- Rétroplanning Visuel (Gantt) -->
                 <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
                     <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
@@ -6940,6 +6948,57 @@
             });
         }
 
+        // Roue de vie en toile d'araignée : une branche par catégorie, part des objectifs cochés.
+        function renderPlanWheels() {
+            const card = document.getElementById('plan-wheels-card');
+            const box = document.getElementById('plan-wheels');
+            if (!card || !box) return;
+            const goals = getPlanGoalsForYear();
+            const cats = [...new Set(goals.map(g => g.category))];
+            card.classList.toggle('hidden', cats.length < 3); // une toile demande au moins 3 branches
+            if (cats.length < 3) { box.innerHTML = ''; return; }
+            const CX = 210, CY = 180, R = 112;
+            const point = (i, r) => {
+                const angle = -Math.PI / 2 + i * 2 * Math.PI / cats.length;
+                return [CX + r * Math.cos(angle), CY + r * Math.sin(angle)];
+            };
+            const polygon = radius => cats.map((c, i) => point(i, radius(i)).map(v => v.toFixed(1)).join(',')).join(' ');
+            const stats = cats.map(cat => {
+                const list = goals.filter(g => g.category === cat);
+                return { cat, total: list.length, done: list.filter(g => g.completed).length };
+            });
+            const value = i => stats[i].done / stats[i].total;
+
+            const rings = [0.25, 0.5, 0.75, 1].map(f => `<polygon points="${polygon(() => R * f)}" fill="none" stroke="#e2e8f0" stroke-width="1"/>`).join('');
+            const spokes = cats.map((c, i) => { const [x, y] = point(i, R); return `<line x1="${CX}" y1="${CY}" x2="${x}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>`; }).join('');
+            const scale = [50, 100].map(v => `<text x="${CX + 3}" y="${CY - R * v / 100 - 2}" style="font-size:8px" class="fill-slate-400">${v}%</text>`).join('');
+            const dots = stats.map((st, i) => {
+                const [x, y] = point(i, R * value(i));
+                const color = getCategoryColor(st.cat).bar.replace('bg-', 'text-');
+                return `<circle cx="${x}" cy="${y}" r="4" fill="currentColor" stroke="#fff" stroke-width="1.5" class="${color}"><title>${st.cat} : ${st.done} sur ${st.total}</title></circle>`;
+            }).join('');
+            const labels = stats.map((st, i) => {
+                const [x, y] = point(i, R + 16);
+                const anchor = Math.abs(x - CX) < 12 ? 'middle' : (x > CX ? 'start' : 'end');
+                // Nom sur deux lignes au besoin
+                const lines = [''];
+                st.cat.split(' ').forEach(word => {
+                    const last = lines[lines.length - 1];
+                    if (last && (last + ' ' + word).length > 13) lines.push(word);
+                    else lines[lines.length - 1] = last ? last + ' ' + word : word;
+                });
+                const top = y - (y < CY - R / 2 ? lines.length * 11 + 2 : lines.length * 5.5 - 8);
+                const color = getCategoryColor(st.cat).bar.replace('bg-', 'text-');
+                return `<text text-anchor="${anchor}" style="font-size:11.5px;font-weight:700" fill="currentColor" class="${color}">${lines.map((l, n) => `<tspan x="${x}" y="${top + n * 11}">${l}</tspan>`).join('')}<tspan x="${x}" y="${top + lines.length * 11}" class="fill-slate-400" style="font-weight:500;font-size:10.5px">${st.done} / ${st.total}</tspan></text>`;
+            }).join('');
+
+            box.innerHTML = `<svg viewBox="0 0 420 372" class="w-full max-w-xl mx-auto" role="img" aria-label="Roue de vie : avancement par catégorie">
+                ${rings}${spokes}${scale}
+                <polygon points="${polygon(i => R * value(i))}" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="2" stroke-linejoin="round" class="text-indigo-500"/>
+                ${dots}${labels}
+            </svg>`;
+        }
+
         function renderPlanGoals() {
             planGoals.sort((a, b) => a.category.localeCompare(b.category));
             const catSelect = document.getElementById('new-plan-cat');
@@ -6997,6 +7056,7 @@
             });
 
             renderGanttChart();
+            renderPlanWheels();
         }
 
         function addPlanGoal() {
