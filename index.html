@@ -515,6 +515,9 @@
                 <button onclick="switchTodoSubTab('plan-2026')" id="btn-subtab-plan-2026" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
                     2026
                 </button>
+                <button onclick="switchTodoSubTab('plan-2027')" id="btn-subtab-plan-2027" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
+                    2027
+                </button>
             </div>
 
             <!-- SOUS-ONGLET: TODO LIST -->
@@ -529,7 +532,7 @@
                 <div id="todo-blocks-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
             </div>
 
-            <!-- SOUS-ONGLET: PLAN 2026 -->
+            <!-- SOUS-ONGLET: PLAN ANNUEL (même panneau pour 2026 et 2027) -->
             <div id="subtab-plan-2026" class="subtab-content space-y-6">
                 <div class="bg-white p-3 sm:p-4 rounded-2xl border border-slate-100 shadow-xs flex items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-2">
@@ -2926,12 +2929,19 @@
                 el.classList.add('text-slate-600');
             });
 
-            document.getElementById(`subtab-${subtabId}`).classList.add('active');
+            // Les onglets « 2026 » et « 2027 » affichent le même panneau, chacun pour son année.
+            let panelId = subtabId;
+            if (subtabId.startsWith('plan-')) {
+                window.planYear = parseInt(subtabId.slice(5), 10);
+                panelId = 'plan-2026';
+                renderPlanGoals();
+            }
+            document.getElementById(`subtab-${panelId}`).classList.add('active');
             const targetBtn = document.getElementById(`btn-subtab-${subtabId}`);
             targetBtn.classList.add('bg-white', 'text-indigo-600', 'shadow-sm');
             targetBtn.classList.remove('text-slate-600');
 
-            if (subtabId === 'plan-2026' && typeof scrollGanttToCurrentMonth === 'function') {
+            if (panelId === 'plan-2026' && typeof scrollGanttToCurrentMonth === 'function') {
                 requestAnimationFrame(scrollGanttToCurrentMonth);
             }
         }
@@ -6828,8 +6838,6 @@
         function getPlanGoalsForYear() { return planGoals.filter(g => planGoalYear(g) === window.planYear); }
 
         function populatePlanYearSelect() {
-            const tabBtn = document.getElementById('btn-subtab-plan-2026');
-            if (tabBtn) tabBtn.innerText = String(window.planYear);
             const reportBtn = document.getElementById('plan-report-btn');
             if (reportBtn) {
                 reportBtn.classList.toggle('hidden', window.planYear <= 2026);
@@ -6870,7 +6878,8 @@
             const visibleWidth = scrollContainer.clientWidth;
             if (totalWidth <= visibleWidth) return;
 
-            const currentMonthIndex = new Date().getMonth();
+            // Une autre année que l'année en cours s'ouvre sur janvier.
+            const currentMonthIndex = window.planYear === new Date().getFullYear() ? new Date().getMonth() : 0;
             const monthWidth = totalWidth / 12;
             let target = monthWidth * currentMonthIndex;
             target = Math.max(0, Math.min(target, totalWidth - visibleWidth));
@@ -6888,9 +6897,18 @@
                 return;
             }
 
+            // À partir de 2027 : objectifs regroupés par catégorie, texte affiché en entier.
+            const grouped = window.planYear >= 2027;
+            let currentCategory = null;
+
             yearGoals.forEach(goal => {
                 const monthIndex = monthsList.indexOf(goal.month);
                 const colors = getCategoryColor(goal.category);
+                if (grouped && goal.category !== currentCategory) {
+                    currentCategory = goal.category;
+                    const count = yearGoals.filter(g => g.category === currentCategory).length;
+                    ganttContainer.innerHTML += `<div class="pt-2"><span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full ${colors.bg} ${colors.text}">${currentCategory} (${count})</span></div>`;
+                }
 
                 let rowHtml = `<div class="grid grid-cols-12 gap-1 items-center bg-slate-50/50 p-1.5 rounded-xl border border-slate-100">`;
 
@@ -6899,7 +6917,7 @@
                         if (m === monthIndex) {
                             rowHtml += `
                                 <div class="col-span-1">
-                                    <div class="${goal.completed ? 'bg-slate-300 line-through opacity-70' : colors.bar} text-white text-[10px] font-medium py-1 px-1.5 rounded-lg truncate text-center shadow-xs cursor-pointer" onclick="editPlanGoal(${goal.id})" title="${goal.text} (${goal.category}) - Cliquer pour modifier">
+                                    <div class="${goal.completed ? 'bg-slate-300 line-through opacity-70' : colors.bar} text-white text-[10px] font-medium py-1 px-1.5 rounded-lg ${grouped ? 'break-words leading-tight' : 'truncate'} text-center shadow-xs cursor-pointer" onclick="editPlanGoal(${goal.id})" title="${goal.text} (${goal.category}) - Cliquer pour modifier">
                                         ${goal.text}
                                     </div>
                                 </div>
@@ -6912,7 +6930,7 @@
                     rowHtml += `
                         <div class="col-span-12 flex items-center justify-between px-2">
                             <span class="text-xs font-medium text-slate-500 italic truncate cursor-pointer" onclick="editPlanGoal(${goal.id})">${goal.text}</span>
-                            <span class="text-[10px] bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full">Non planifié</span>
+                            <span class="text-[10px] bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full whitespace-nowrap">${grouped ? 'Toute l’année' : 'Non planifié'}</span>
                         </div>
                     `;
                 }
