@@ -41,6 +41,21 @@ function applyTick(data, t, id, done) {
     });
 }
 
+// Tâches pas encore cochées du ou des blocs « prio » de la To Do ; null s'il n'y a aucun bloc.
+function prioTasks(data) {
+    const blocks = Object.keys(data.todoData || {}).filter(name => /prio/i.test(name));
+    if (!blocks.length) return null;
+    return blocks.flatMap(block => (data.todoData[block] || [])
+        .filter(task => task && !task.completed && String(task.text || '').trim())
+        .map(task => ({ block, id: String(task.id), text: String(task.text).trim() })));
+}
+
+// Coche une tâche Prio ; renvoie le nouveau todoData, ou null si la tâche est introuvable.
+function applyPrioTick(data, block, id) {
+    if (!(prioTasks(data) || []).some(t => t.block === block && t.id === String(id))) return null;
+    return { ...data.todoData, [block]: data.todoData[block].map(task => task && String(task.id) === String(id) ? { ...task, completed: true } : task) };
+}
+
 // Résumé du jour : mêmes comptes que le tableau de bord (habitudes hors Sport), séance et repas.
 function daySummary(data, t) {
     const list = todayList(data, t);
@@ -50,12 +65,10 @@ function daySummary(data, t) {
     const manual = (data.sportWeekDone || {})[t.iso];
     const done = planned && (manual === true || (manual !== false && (data.sportActivities || []).some(a => a.date === t.iso)));
     const meals = (data.mealPlans || {})[t.iso] || {};
-    // Bloc(s) de la To Do dont le nom contient « prio » : les tâches pas encore cochées.
-    const prioBlocks = Object.keys(data.todoData || {}).filter(name => /prio/i.test(name));
-    const prio = prioBlocks.length ? prioBlocks.flatMap(name => data.todoData[name] || [])
-        .filter(task => task && !task.completed && String(task.text || '').trim()).map(task => String(task.text).trim()) : null;
+    const tasks = prioTasks(data);
     return {
-        prio,
+        prio: tasks && tasks.map(t => t.text),
+        prioTasks: tasks,
         habits: {
             done: others.filter(h => h.state === 'done').length,
             missed: others.filter(h => h.state === 'missed').length,
@@ -67,4 +80,4 @@ function daySummary(data, t) {
     };
 }
 
-module.exports = { todayKeys, todayList, applyTick, daySummary };
+module.exports = { todayKeys, todayList, applyTick, daySummary, applyPrioTick };

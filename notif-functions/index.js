@@ -6,7 +6,7 @@ const { parisNow, composeMenu } = require('./menu');
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const { timingSafeEqual } = require('node:crypto');
-const { todayKeys, todayList, applyTick, daySummary } = require('./widget');
+const { todayKeys, todayList, applyTick, daySummary, applyPrioTick } = require('./widget');
 const { todoSummary, parsePlan, upcomingPosts, calendarDays } = require('./jkme');
 
 const WIDGET_CODE = defineSecret('WIDGET_CODE');
@@ -57,6 +57,20 @@ exports.widgetHabitudes = onRequest({ region: 'europe-west1', secrets: [WIDGET_C
     if (req.method === 'GET') {
         const data = (await ref.get()).data() || {};
         res.json({ ...todayList(data, t), summary: daySummary(data, t) });
+        return;
+    }
+    // Case d'une tâche Prio de la To Do.
+    const task = req.method === 'POST' && req.body && req.body.task;
+    if (task) {
+        const summary = await getFirestore().runTransaction(async tx => {
+            const data = (await tx.get(ref)).data() || {};
+            const todoData = applyPrioTick(data, String(task.block), task.id);
+            if (!todoData) return null;
+            tx.update(ref, { todoData });
+            return daySummary({ ...data, todoData }, t);
+        });
+        if (!summary) { res.status(404).json({ error: 'tache' }); return; }
+        res.json({ date: t.key, summary });
         return;
     }
     const { id, done, date } = req.body || {};
