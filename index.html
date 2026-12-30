@@ -10700,12 +10700,31 @@
                     'dernière pesée : ' + (+last.weight).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' kg');
             }
 
+            // Les chiffres écrits dans le bilan suivent le tracker (ils remplacent ceux de la page importée).
+            function updateTotals(counts, minutes, before) {
+                var sum = function (j) { return counts.reduce(function (n, row) { return n + row[j]; }, 0); };
+                var set = function (el, text) {
+                    var target = el && (el.querySelector('[data-bilan26-key]') || el);
+                    if (target) target.textContent = text;
+                };
+                Array.prototype.forEach.call($('content').querySelectorAll('p'), function (p) {
+                    var label = p.textContent.trim(), value = p.previousElementSibling;
+                    if (!value) return;
+                    if (/^séances? de renfo$/i.test(label)) set(value, String(sum(0)));
+                    else if (/avant le marathon/i.test(label)) {
+                        set(value, String(sum(1)));
+                        set(p, label.replace(/dont \d+/, 'dont ' + before));
+                    } else if (/^marches?$/i.test(label)) set(value, String(sum(2)));
+                    else if (/^de mouvement/i.test(label) && minutes) set(value, '≈ ' + Math.round(minutes / 60) + ' h');
+                });
+            }
+
             function drawSessions() {
                 var svg = $('sessions');
                 svg.textContent = '';
                 var seen = new Set();
                 var counts = MONTHS.map(function () { return [0, 0, 0]; });
-                var total = 0;
+                var total = 0, minutes = 0, before = 0;
                 (window.sportActivities || []).forEach(function (a) {
                     if (!in2026(a) || seen.has(a.id)) return;
                     seen.add(a.id);
@@ -10714,8 +10733,11 @@
                     if (j < 0) return;
                     counts[monthOf(a)][j]++;
                     total++;
+                    minutes += Number(a.duration) || 0;
+                    if (j === 1 && a.date < '2026-04-12') before++;
                 });
                 if (!total) return empty(svg);
+                updateTotals(counts, minutes, before);
                 var max = Math.max.apply(null, counts.map(function (r) { return r[0] + r[1] + r[2]; }));
                 var mx = Math.max(30, Math.ceil(max / 10) * 10);
                 var L = 36, R = 10, T = 22, B = 30, w = 640, h = 300, pw = w - L - R, ph = h - T - B;
