@@ -6905,19 +6905,22 @@
                 return;
             }
 
-            // À partir de 2027 : objectifs regroupés par catégorie, texte affiché en entier.
+            // À partir de 2027 : tous les blocs d'un mois sont empilés depuis le haut (couleur = catégorie).
             const grouped = window.planYear >= 2027;
-            let currentCategory = null;
+            if (grouped) {
+                const block = goal => `<div class="${goal.completed ? 'bg-slate-300 line-through opacity-70' : getCategoryColor(goal.category).bar} text-white text-[10px] font-medium py-1 px-1.5 rounded-lg break-words hyphens-auto leading-tight text-center shadow-xs cursor-pointer" onclick="editPlanGoal(${goal.id})" title="${goal.text} (${goal.category}) - Cliquer pour modifier">${goal.text}</div>`;
+                const legend = [...new Set(yearGoals.map(g => g.category))].map(c => `<span class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600"><span class="w-2.5 h-2.5 rounded-full ${getCategoryColor(c).bar}"></span>${c}</span>`).join('');
+                const columns = monthsList.map(m => `<div class="flex flex-col gap-1 min-w-0 border-r border-dashed border-slate-100" lang="fr">${yearGoals.filter(g => g.month === m).map(block).join('')}</div>`).join('');
+                const allYear = yearGoals.filter(g => monthsList.indexOf(g.month) < 0);
+                ganttContainer.innerHTML = `<div class="grid grid-cols-12 gap-1 items-start">${columns}</div>`
+                    + (allYear.length ? `<div class="pt-3 border-t border-slate-100"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Toute l’année</p><div class="grid grid-cols-6 gap-1 items-start" lang="fr">${allYear.map(block).join('')}</div></div>` : '')
+                    + `<div class="flex flex-wrap gap-x-4 gap-y-1 pt-3">${legend}</div>`;
+                return;
+            }
 
             yearGoals.forEach(goal => {
                 const monthIndex = monthsList.indexOf(goal.month);
                 const colors = getCategoryColor(goal.category);
-                if (grouped && goal.category !== currentCategory) {
-                    currentCategory = goal.category;
-                    const count = yearGoals.filter(g => g.category === currentCategory).length;
-                    ganttContainer.innerHTML += `<div class="pt-2"><span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full ${colors.bg} ${colors.text}">${currentCategory} (${count})</span></div>`;
-                }
-
                 let rowHtml = `<div class="grid grid-cols-12 gap-1 items-center bg-slate-50/50 p-1.5 rounded-xl border border-slate-100">`;
 
                 if (monthIndex >= 0) {
@@ -6925,7 +6928,7 @@
                         if (m === monthIndex) {
                             rowHtml += `
                                 <div class="col-span-1">
-                                    <div class="${goal.completed ? 'bg-slate-300 line-through opacity-70' : colors.bar} text-white text-[10px] font-medium py-1 px-1.5 rounded-lg ${grouped ? 'break-words leading-tight' : 'truncate'} text-center shadow-xs cursor-pointer" onclick="editPlanGoal(${goal.id})" title="${goal.text} (${goal.category}) - Cliquer pour modifier">
+                                    <div class="${goal.completed ? 'bg-slate-300 line-through opacity-70' : colors.bar} text-white text-[10px] font-medium py-1 px-1.5 rounded-lg truncate text-center shadow-xs cursor-pointer" onclick="editPlanGoal(${goal.id})" title="${goal.text} (${goal.category}) - Cliquer pour modifier">
                                         ${goal.text}
                                     </div>
                                 </div>
@@ -6938,7 +6941,7 @@
                     rowHtml += `
                         <div class="col-span-12 flex items-center justify-between px-2">
                             <span class="text-xs font-medium text-slate-500 italic truncate cursor-pointer" onclick="editPlanGoal(${goal.id})">${goal.text}</span>
-                            <span class="text-[10px] bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full whitespace-nowrap">${grouped ? 'Toute l’année' : 'Non planifié'}</span>
+                            <span class="text-[10px] bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full whitespace-nowrap">Non planifié</span>
                         </div>
                     `;
                 }
