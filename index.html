@@ -6894,6 +6894,94 @@
             scrollContainer.scrollLeft = target;
         }
 
+        // Glisser-déposer d'un bloc vers un autre mois (souris : glisser ; doigt : appui long puis glisser).
+        function enableGanttDrag(container) {
+            if (container.dataset.dragReady) return;
+            container.dataset.dragReady = '1';
+            let drag = null, justDragged = false;
+            const highlight = zone => {
+                if (drag.zone === zone) return;
+                if (drag.zone) drag.zone.style.backgroundColor = '';
+                drag.zone = zone;
+                if (zone) zone.style.backgroundColor = 'rgba(99,102,241,.12)';
+            };
+            const zoneAt = (x, y) => {
+                const el = document.elementFromPoint(x, y);
+                const zone = el && el.closest('[data-drop-month]');
+                return zone && container.contains(zone) ? zone : null;
+            };
+            const move = () => {
+                drag.ghost.style.left = (drag.x - drag.dx) + 'px';
+                drag.ghost.style.top = (drag.y - drag.dy) + 'px';
+                highlight(zoneAt(drag.x, drag.y));
+            };
+            // Défilement automatique près des bords (les mois hors écran restent accessibles)
+            const autoScroll = () => {
+                if (!drag || !drag.ghost) return;
+                const scroller = container.closest('.overflow-x-auto');
+                if (scroller) {
+                    const box = scroller.getBoundingClientRect();
+                    if (drag.x > box.right - 40) scroller.scrollLeft += 8;
+                    else if (drag.x < box.left + 40) scroller.scrollLeft -= 8;
+                }
+                if (drag.y > window.innerHeight - 60) window.scrollBy(0, 8);
+                else if (drag.y < 90) window.scrollBy(0, -8);
+                move();
+                drag.frame = requestAnimationFrame(autoScroll);
+            };
+            const start = () => {
+                const box = drag.block.getBoundingClientRect();
+                drag.ghost = drag.block.cloneNode(true);
+                Object.assign(drag.ghost.style, { position: 'fixed', width: box.width + 'px', zIndex: 9999, pointerEvents: 'none', opacity: '0.95', transform: 'rotate(2deg)', boxShadow: '0 10px 20px rgba(0,0,0,.25)' });
+                drag.dx = drag.x - box.left; drag.dy = drag.y - box.top;
+                document.body.appendChild(drag.ghost);
+                drag.block.style.opacity = '0.3';
+                move();
+                drag.frame = requestAnimationFrame(autoScroll);
+            };
+            const end = drop => {
+                if (!drag) return;
+                clearTimeout(drag.timer);
+                cancelAnimationFrame(drag.frame);
+                const { ghost, zone, block } = drag;
+                if (zone) zone.style.backgroundColor = '';
+                block.style.opacity = '';
+                drag = null;
+                if (!ghost) return;
+                ghost.remove();
+                justDragged = true;
+                setTimeout(() => { justDragged = false; }, 350);
+                if (!drop || !zone) return;
+                const goal = planGoals.find(g => g.id === Number(block.dataset.goalId));
+                if (goal && goal.month !== zone.dataset.dropMonth) updateGoalMonth(goal.id, zone.dataset.dropMonth);
+            };
+            container.addEventListener('pointerdown', e => {
+                const block = e.target.closest('[data-goal-id]');
+                if (!block || drag || e.button !== 0) return;
+                drag = { block, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, touch: e.pointerType === 'touch' };
+                if (drag.touch) drag.timer = setTimeout(start, 350);
+            });
+            document.addEventListener('pointermove', e => {
+                if (!drag || drag.touch) return;
+                drag.x = e.clientX; drag.y = e.clientY;
+                if (drag.ghost) move();
+                else if (Math.hypot(drag.x - drag.x0, drag.y - drag.y0) > 5) start();
+            });
+            document.addEventListener('pointerup', () => { if (drag && !drag.touch) end(true); });
+            // Au doigt : les événements « touch » permettent de bloquer le défilement pendant le déplacement
+            container.addEventListener('touchmove', e => {
+                if (!drag) return;
+                const t = e.touches[0];
+                drag.x = t.clientX; drag.y = t.clientY;
+                if (drag.ghost) { e.preventDefault(); move(); }
+                else if (Math.hypot(drag.x - drag.x0, drag.y - drag.y0) > 10) end(false); // simple défilement
+            }, { passive: false });
+            container.addEventListener('touchend', e => { if (drag && drag.ghost) e.preventDefault(); end(true); });
+            container.addEventListener('touchcancel', () => end(false));
+            container.addEventListener('contextmenu', e => { if (drag) e.preventDefault(); });
+            container.addEventListener('click', e => { if (justDragged) { e.stopPropagation(); e.preventDefault(); } }, true);
+        }
+
         function renderGanttChart() {
             const ganttContainer = document.getElementById('plan-gantt-chart');
             if (!ganttContainer) return;
@@ -6908,13 +6996,14 @@
             // À partir de 2027 : tous les blocs d'un mois sont empilés depuis le haut (couleur = catégorie).
             const grouped = window.planYear >= 2027;
             if (grouped) {
-                const block = goal => `<div class="${goal.completed ? 'bg-slate-300 line-through opacity-70' : getCategoryColor(goal.category).bar} text-white text-[10px] font-medium py-1 px-1.5 rounded-lg break-words hyphens-auto leading-tight text-center shadow-xs cursor-pointer" onclick="editPlanGoal(${goal.id})" title="${goal.text} (${goal.category}) - Cliquer pour modifier">${goal.text}</div>`;
+                const block = goal => `<div class="${goal.completed ? 'bg-slate-300 line-through opacity-70' : getCategoryColor(goal.category).bar} text-white text-[10px] font-medium py-1 px-1.5 rounded-lg break-words hyphens-auto leading-tight text-center shadow-xs cursor-grab select-none" style="-webkit-touch-callout:none;-webkit-user-select:none" data-goal-id="${goal.id}" onclick="editPlanGoal(${goal.id})" title="${goal.text} (${goal.category}) - Glisser pour changer de mois, cliquer pour modifier">${goal.text}</div>`;
                 const legend = [...new Set(yearGoals.map(g => g.category))].map(c => `<span class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600"><span class="w-2.5 h-2.5 rounded-full ${getCategoryColor(c).bar}"></span>${c}</span>`).join('');
-                const columns = monthsList.map(m => `<div class="flex flex-col gap-1 min-w-0 border-r border-dashed border-slate-100" lang="fr">${yearGoals.filter(g => g.month === m).map(block).join('')}</div>`).join('');
+                const columns = monthsList.map(m => `<div class="flex flex-col gap-1 min-w-0 min-h-[60px] rounded-lg border-r border-dashed border-slate-100" data-drop-month="${m}" lang="fr">${yearGoals.filter(g => g.month === m).map(block).join('')}</div>`).join('');
                 const allYear = yearGoals.filter(g => monthsList.indexOf(g.month) < 0);
-                ganttContainer.innerHTML = `<div class="grid grid-cols-12 gap-1 items-start">${columns}</div>`
-                    + (allYear.length ? `<div class="pt-3 border-t border-slate-100"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Toute l’année</p><div class="grid grid-cols-6 gap-1 items-start" lang="fr">${allYear.map(block).join('')}</div></div>` : '')
+                ganttContainer.innerHTML = `<div class="grid grid-cols-12 gap-1 items-stretch">${columns}</div>`
+                    + `<div class="pt-3 border-t border-slate-100 rounded-lg" data-drop-month=""><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Toute l’année</p><div class="grid grid-cols-6 gap-1 items-start" lang="fr">${allYear.map(block).join('')}</div></div>`
                     + `<div class="flex flex-wrap gap-x-4 gap-y-1 pt-3">${legend}</div>`;
+                enableGanttDrag(ganttContainer);
                 return;
             }
 
