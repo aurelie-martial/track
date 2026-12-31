@@ -82,7 +82,10 @@
         .nh-days button.on { background: var(--c); border-color: var(--c); color: #fff; }
         .nh-days button.away { opacity: .35; }
         .nh-days button.today { border-color: #12284c; }
-        .nh-goal { text-align: right; font-size: .72rem; font-weight: 700; margin-top: 4px; }
+        .nh-goal { display: flex; justify-content: space-between; align-items: center; font-size: .78rem; font-weight: 700; margin-top: 8px; }
+        .nh-goal button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #e4dccb; background: #fff; font-size: 1rem; line-height: 1; margin: 0 4px; }
+        .nh-ok { color: #17704a; }
+        .nh-ko { color: #c0322b; }
         .nh-foot { background: #12284c; color: #fff; text-align: center; text-transform: uppercase; font-weight: 800; font-size: .85rem; border-radius: 12px; padding: 10px; margin-top: 12px; }
         .nh-foot b { color: #f5b301; }
         @media (max-width: 639px) { .nh-top { flex-wrap: wrap; } .nh-img { width: 100%; max-width: none; max-height: 84px; } }
@@ -336,9 +339,6 @@
                     <button onclick="switchTab('budget')" id="btn-budget" class="tab-btn flex-1 md:flex-none px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
                         💰 Budget
                     </button>
-                    <button onclick="switchTab('nahil')" id="btn-nahil" class="tab-btn flex-1 md:flex-none px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
-                        👑 Nahil
-                    </button>
                 </nav>
 
                 <!-- Zone d'authentification Google Desktop (masquée sur mobile) -->
@@ -421,12 +421,15 @@
                 <button onclick="switchHabitTrackerSubTab('habits')" id="btn-subtab-habits" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 bg-white text-indigo-600 shadow-sm">
                     Habitudes
                 </button>
+                <button onclick="switchHabitTrackerSubTab('nahil')" id="btn-subtab-nahil" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
+                    Nahil
+                </button>
                 <button onclick="switchHabitTrackerSubTab('mood')" id="btn-subtab-mood" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
                     Humeur
                 </button>
             </div>
 
-            <div class="flex items-center flex-nowrap gap-2 bg-white p-2 rounded-2xl border border-slate-100 shadow-xs w-fit">
+            <div id="habit-toolbar" class="flex items-center flex-nowrap gap-2 bg-white p-2 rounded-2xl border border-slate-100 shadow-xs w-fit">
                 <div id="habit-month-nav" class="hidden md:flex items-center bg-slate-100 p-1 rounded-xl gap-1 border border-slate-200 shrink-0">
                     <button onclick="navigateMonth(-1)" class="px-2 py-1 bg-white hover:bg-slate-50 text-slate-700 rounded-lg shadow-xs font-semibold text-[11px]">
                         ←
@@ -516,6 +519,25 @@
             </div>
             </div>
             <!-- /SOUS-ONGLET: HABITUDES -->
+
+            <!-- SOUS-ONGLET: NAHIL (règles de la rentrée à cocher) -->
+            <div id="subtab-nahil" class="subtab-content">
+            <div class="nh">
+                <header class="nh-head">
+                    <p class="nh-title">👑 Mes nouvelles règles</p>
+                    <p class="nh-band">pour Nahil</p>
+                    <p class="nh-sub">Pour une rentrée au top !</p>
+                </header>
+                <div class="nh-week">
+                    <button type="button" onclick="moveNahilWeek(-1)" aria-label="Semaine précédente">‹</button>
+                    <span id="nahil-week-label"></span>
+                    <button type="button" onclick="moveNahilWeek(1)" aria-label="Semaine suivante">›</button>
+                </div>
+                <p id="nahil-score" class="nh-score"></p>
+                <div id="nahil-rules"></div>
+                <p class="nh-foot">Des petites habitudes aujourd'hui,<br><b>d'incroyables résultats demain ! ⭐</b></p>
+            </div>
+            </div>
 
             <!-- SOUS-ONGLET: HUMEUR -->
             <div id="subtab-mood" class="subtab-content space-y-6">
@@ -1003,25 +1025,6 @@
             </div>
             </div>
             <!-- /SOUS-ONGLET: RECETTES -->
-        </section>
-
-        <!-- ================= PARTIE NAHIL : règles de la rentrée à cocher ================= -->
-        <section id="nahil" class="tab-content">
-            <div class="nh">
-                <header class="nh-head">
-                    <p class="nh-title">👑 Mes nouvelles règles</p>
-                    <p class="nh-band">pour Nahil</p>
-                    <p class="nh-sub">Pour une rentrée au top !</p>
-                </header>
-                <div class="nh-week">
-                    <button type="button" onclick="moveNahilWeek(-1)" aria-label="Semaine précédente">‹</button>
-                    <span id="nahil-week-label"></span>
-                    <button type="button" onclick="moveNahilWeek(1)" aria-label="Semaine suivante">›</button>
-                </div>
-                <p id="nahil-score" class="nh-score"></p>
-                <div id="nahil-rules"></div>
-                <p class="nh-foot">Des petites habitudes aujourd'hui,<br><b>d'incroyables résultats demain ! ⭐</b></p>
-            </div>
         </section>
 
         <!-- ================= PARTIE BUDGET ================= -->
@@ -2003,6 +2006,7 @@
                         window.mealWeekIdeas = data.mealWeekIdeas || window.mealWeekIdeas;
                         window.mealNoSon = data.mealNoSon || window.mealNoSon;
                         window.nahilChecks = data.nahilChecks || window.nahilChecks;
+                        window.nahilGoals = data.nahilGoals || window.nahilGoals;
                         window.sportWeekPlans = data.sportWeekPlans || window.sportWeekPlans;
                         window.sportWeekDone = data.sportWeekDone || window.sportWeekDone;
                         window.sportWeekPhotos = data.sportWeekPhotos || window.sportWeekPhotos;
@@ -2335,6 +2339,7 @@
                 mealWeekIdeas: window.mealWeekIdeas,
                 mealNoSon: window.mealNoSon,
                 nahilChecks: window.nahilChecks,
+                nahilGoals: window.nahilGoals,
                 sportWeekPlans: window.sportWeekPlans,
                 sportWeekDone: window.sportWeekDone,
                 sportWeekPhotos: window.sportWeekPhotos,
@@ -2573,6 +2578,7 @@
                 window.mealWeekIdeas = data.mealWeekIdeas || window.mealWeekIdeas;
                 window.mealNoSon = data.mealNoSon || window.mealNoSon;
                 window.nahilChecks = data.nahilChecks || window.nahilChecks;
+                window.nahilGoals = data.nahilGoals || window.nahilGoals;
                 window.sportWeekPlans = data.sportWeekPlans || window.sportWeekPlans;
                 window.sportWeekDone = data.sportWeekDone || window.sportWeekDone;
                         window.sportWeekPhotos = data.sportWeekPhotos || window.sportWeekPhotos;
@@ -2913,7 +2919,7 @@
 
         let selectedMobileDay = new Date().getDate();
 
-        // ---------- ONGLET NAHIL : les règles de l'affiche, cochées jour par jour ----------
+        // ---------- SOUS-ONGLET NAHIL : les règles de l'affiche, cochées jour par jour ----------
         // window.nahilChecks : date ISO -> { identifiant de règle: true }
         const NAHIL_RULES = [
             { id: 'r1', c: '#173f8a', a: 'Petit dej sportif', b: 'le matin', img: 'r1' },
@@ -2928,7 +2934,30 @@
             { id: 'r6', c: '#6b3f9e', a: 'Dodo avant 21h', b: '21h30 selon foot', img: 'r6' }
         ];
         window.nahilChecks = {};
+        // Objectifs (nombre de jours par semaine) : lundi ISO -> { identifiant de règle: n }.
+        // Un objectif saisi vaut pour sa semaine et les suivantes, jusqu'au prochain changement ;
+        // les semaines passées gardent le leur.
+        window.nahilGoals = {};
         let nahilWeekStart = null;
+
+        function getNahilGoal(weekISO, ruleId) {
+            const key = Object.keys(window.nahilGoals).filter(k => k <= weekISO && window.nahilGoals[k][ruleId]).sort().pop();
+            if (key) return window.nahilGoals[key][ruleId];
+            return ruleId === 'r4' ? 2 : 5;
+        }
+
+        function setNahilGoal(weekISO, ruleId, value) {
+            const n = Math.min(7, Math.max(1, value));
+            // La semaine suivante déjà passée ne doit pas changer : on lui fige son objectif actuel.
+            const next = new Date(weekISO + 'T12:00:00'); next.setDate(next.getDate() + 7);
+            const nextISO = formatDateISO(next);
+            if (nextISO <= formatDateISO(getMondayOfWeek(new Date())) && !window.nahilGoals[nextISO]?.[ruleId]) {
+                window.nahilGoals[nextISO] = { ...window.nahilGoals[nextISO], [ruleId]: getNahilGoal(nextISO, ruleId) };
+            }
+            window.nahilGoals[weekISO] = { ...window.nahilGoals[weekISO], [ruleId]: n };
+            renderNahil();
+            saveData();
+        }
 
         function moveNahilWeek(step) {
             nahilWeekStart.setDate(nahilWeekStart.getDate() + 7 * step);
@@ -2958,10 +2987,16 @@
             const fmt = d => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
             document.getElementById('nahil-week-label').textContent = `${fmt(days[0].d)} – ${fmt(days[6].d)}`;
 
-            let stars = 0;
+            let stars = 0, won = 0;
+            const week = days[0].iso;
+            const over = days[6].iso < todayStr;
             box.innerHTML = NAHIL_RULES.map((r, i) => {
                 const done = days.filter(x => window.nahilChecks[x.iso]?.[r.id]).length;
                 stars += done;
+                const goal = getNahilGoal(week, r.id);
+                const ok = done >= goal;
+                if (ok) won++;
+                const status = ok ? '🏆 Réussi' : over ? '❌ Pas réussi' : `⏳ ${done} / ${goal}`;
                 return `<article class="nh-rule" style="--c:${r.c}">
                     <div class="nh-top">
                         <span class="nh-num">${i + 1}</span>
@@ -2974,9 +3009,17 @@
                         const name = x.d.toLocaleDateString('fr-FR', { weekday: 'long' });
                         return `<button type="button" class="${cls}" aria-pressed="${on}" aria-label="${name} ${x.d.getDate()}" onclick="toggleNahilCheck('${x.iso}','${r.id}')">${on ? '★' : name.slice(0, 1).toUpperCase() + '<br>' + x.d.getDate()}</button>`;
                     }).join('')}</div>
+                    <div class="nh-goal">
+                        <span>Objectif
+                            <button type="button" aria-label="Baisser l'objectif" onclick="setNahilGoal('${week}','${r.id}',${goal - 1})">−</button>
+                            <b>${goal} j</b>
+                            <button type="button" aria-label="Augmenter l'objectif" onclick="setNahilGoal('${week}','${r.id}',${goal + 1})">+</button>
+                        </span>
+                        <span class="${ok ? 'nh-ok' : over ? 'nh-ko' : ''}">${status}${over ? ` (${done} / ${goal})` : ''}</span>
+                    </div>
                 </article>`;
             }).join('');
-            document.getElementById('nahil-score').textContent = `⭐ ${stars} étoile${stars > 1 ? 's' : ''} cette semaine`;
+            document.getElementById('nahil-score').textContent = `⭐ ${stars} étoile${stars > 1 ? 's' : ''} · 🏆 ${won} / ${NAHIL_RULES.length} objectifs réussis`;
         }
 
         function switchTab(tabId) {
@@ -2993,7 +3036,6 @@
                 targetBtn.classList.remove('text-slate-600');
             }
 
-            if (tabId === 'nahil') renderNahil();
             if (tabId === 'dashboard' && typeof renderDashboard === 'function') renderDashboard();
             if (tabId === 'bilan' && typeof renderBilan2026Charts === 'function') renderBilan2026Charts();
 
@@ -3118,6 +3160,8 @@
             if (subtabId === 'mood') {
                 requestAnimationFrame(renderMoodChart);
             }
+            if (subtabId === 'nahil') renderNahil();
+            document.getElementById('habit-toolbar').style.display = (subtabId === 'nahil') ? 'none' : '';
 
             // Le sélecteur "Jours xx-xx" (mobile) ne sert qu'à naviguer dans le tableau des
             // habitudes ; il n'a aucun rôle dans Humeur (vue calendrier complète du mois), donc on
@@ -9781,7 +9825,7 @@
         window.onload = function() {
             // Rouvre l'onglet où l'on était avant le rechargement (sauvegardé dans le
             // navigateur), plutôt que de toujours revenir sur le habit tracker.
-            const validTabs = ['habit-tracker', 'todo', 'agenda', 'sport-nutrition', 'budget', 'nahil'];
+            const validTabs = ['habit-tracker', 'todo', 'agenda', 'sport-nutrition', 'budget'];
             let savedTab = null;
             try { savedTab = localStorage.getItem('lilytracker-active-tab'); } catch (e) {}
             // Année affichée dans le titre et le pied de page (année en cours, 2026 au minimum).
