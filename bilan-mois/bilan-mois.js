@@ -190,6 +190,36 @@
         switchTab('bilan-mois');
         window.scrollTo({ top: 0 });
     };
+    // Résumé au-dessus des cases à cocher : les mois terminés, et le mois en cours sur ses 3 derniers jours.
+    window.renderResumeMois = function (month) {
+        var box = document.getElementById('habit-month-summary');
+        if (!box) return;
+        var now = new Date(), current = index(now);
+        var ending = now.getDate() > new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - 3;
+        var visible = window.__userDataLoaded !== false && month >= FIRST && (month < current || (month === current && ending));
+        var s = visible && sport(month), w = visible && body(month, 'weight'), rows = visible ? habits(month) : [];
+        visible = visible && (rows.length > 0 || !!w || s.sessions > 0 || s.activeDays > 0);
+        box.classList.toggle('hidden', !visible);
+        if (!visible) { box.innerHTML = ''; return; }
+        var previous = overall(habits(month - 1)), total = overall(rows);
+        var cell = function (label, color, value, detail) {
+            return '<div class="rounded-2xl bg-slate-50 py-3 px-1 text-center"><div class="text-[11px] font-bold uppercase ' + color + '">' + label +
+                '</div><div class="text-xl font-extrabold text-slate-800">' + value + '</div><div class="text-[11px] text-slate-400">' + detail + '</div></div>';
+        };
+        var sorted = rows.slice().sort(function (a, b) { return b.rate - a.rate || b.done - a.done; });
+        var names = function (list) { return list.map(function (h) { return escapeMealText(h.title); }).join(' · '); };
+        var best = sorted.filter(function (h) { return h.rate >= 80; }).slice(0, 3);
+        var weak = sorted.filter(function (h) { return h.rate < 50; }).slice(-3).reverse();
+        box.innerHTML = block('🗓️ Résumé de ' + name(month), 'text-indigo-600',
+            '<div class="grid grid-cols-3 gap-2">' +
+            cell('Sport', 'text-emerald-600', s.sessions, 'activité(s) · ' + duration(s.minutes)) +
+            cell('Poids', 'text-indigo-600', w ? num(w.last) + ' kg' : '—', w && w.delta !== null ? signed(w.delta, ' kg') : (w ? 'dernière pesée' : 'aucune pesée')) +
+            cell('Habitudes', 'text-amber-600', total === null ? '—' : total + ' %', total !== null && previous !== null ? signed(total - previous, ' pts') : 'de réussite') +
+            '</div>' +
+            (best.length ? '<div class="text-sm text-slate-700">🏆 <b>Points forts :</b> ' + names(best) + '</div>' : '') +
+            (weak.length ? '<div class="text-sm text-slate-700">🎯 <b>À travailler :</b> ' + names(weak) + '</div>' : '') +
+            '<button type="button" onclick="openBilanMois(' + month + ')" class="text-xs font-semibold text-indigo-600">Voir le détail →</button>');
+    };
     // Rappel sur le tableau de bord : 3 derniers jours du mois et 5 premiers du suivant.
     window.bilanMoisBanner = function () {
         var now = new Date(), last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();

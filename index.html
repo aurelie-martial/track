@@ -36,7 +36,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="nahil/nahil.css?v=3">
     <script src="nahil/nahil.js?v=3"></script>
-    <script src="bilan-mois/bilan-mois.js?v=1"></script>
+    <script src="bilan-mois/bilan-mois.js?v=2"></script>
     <style>
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
@@ -449,6 +449,8 @@
 
             <!-- SOUS-ONGLET: HABITUDES -->
             <div id="subtab-habits" class="subtab-content active space-y-8">
+
+            <div id="habit-month-summary" class="hidden"></div>
 
             <div id="habits-by-category-container" class="space-y-8"></div>
 
@@ -3918,6 +3920,7 @@
             const container = document.getElementById('habits-by-category-container');
             container.innerHTML = '';
             updateHabitRestTodayBox();
+            if (window.renderResumeMois) window.renderResumeMois(window.trackerYear * 12 + monthIndex);
 
             const pairStart = getMobilePairStart();
             const mobileDisplay = document.getElementById('mobile-day-display');
