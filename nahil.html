@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Mon espace">
-<title>Mon espace</title>
+<meta name="apple-mobile-web-app-title" content="Tracker Nahil">
+<title>Tracker Nahil</title>
 <link rel="stylesheet" href="nahil/nahil.css?v=3">
 <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -21,6 +21,11 @@
     /* Les objectifs et les semaines se règlent dans LilyTracker */
     .nh-away button, .nh-goal button { display: none; }
     [hidden] { display: none !important; }
+    /* Titre de l'affiche : uniquement sur sa page */
+    .nh-head { text-align: center; text-transform: uppercase; font-weight: 800; color: #12284c; margin-bottom: 18px; }
+    .nh-title { font-size: clamp(1.25rem, 5.5vw, 2.1rem); line-height: 1.15; }
+    .nh-band { display: inline-block; background: #17704a; color: #fff; font-size: clamp(1.6rem, 7vw, 2.6rem); line-height: 1.2; padding: 0 26px; border-radius: 10px 18px 8px 16px; transform: rotate(-1deg); }
+    .nh-sub { margin-top: 6px; font-size: .85rem; }
 </style>
 </head>
 <body>
@@ -32,6 +37,11 @@
     <button type="submit">Entrer</button>
 </form>
 <main id="space" hidden>
+    <header class="nh-head">
+        <p class="nh-title">👑 Mes nouvelles règles</p>
+        <p class="nh-band">pour Nahil</p>
+        <p class="nh-sub">Pour une rentrée au top !</p>
+    </header>
     <div id="nahil-root"></div>
 </main>
 
