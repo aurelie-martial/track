@@ -85,6 +85,16 @@
         .nh-ko { color: #c0322b; }
         .nh-foot { background: #12284c; color: #fff; text-align: center; text-transform: uppercase; font-weight: 800; font-size: .85rem; border-radius: 12px; padding: 10px; margin-top: 12px; }
         .nh-foot b { color: #f5b301; }
+        .nh-wheel { max-width: 560px; margin: 32px auto 0; text-align: center; }
+        .nh-wheel h3 { font-weight: 800; text-transform: uppercase; font-size: 1.1rem; }
+        .nh-wheel > p { font-size: .85rem; margin-bottom: 10px; }
+        .nh-wheel svg { width: 100%; height: auto; }
+        .nh-slice { cursor: pointer; }
+        .nh-slice path { stroke: #fff; stroke-width: 2; }
+        .nh-slice text { text-anchor: middle; dominant-baseline: middle; font-weight: 700; fill: #12284c; }
+        .nh-slice.on path { stroke: #12284c; stroke-width: 3; fill-opacity: 1; }
+        .nh-emotion { margin-top: 12px; background: #fff; border: 3px solid #e4dccb; border-radius: 16px; padding: 12px; font-size: .9rem; }
+        .nh-emotion b { display: block; margin-bottom: 4px; }
         .tab-content {
             display: none;
         }
@@ -527,6 +537,12 @@
                 <p id="nahil-score" class="nh-score"></p>
                 <div id="nahil-rules"></div>
                 <p class="nh-foot">Des petites habitudes aujourd'hui,<br><b>d'incroyables résultats demain ! ⭐</b></p>
+                <div class="nh-wheel">
+                    <h3>Ma roue des émotions</h3>
+                    <p>Comment je me sens ? Touche la roue.</p>
+                    <svg id="nahil-wheel" viewBox="-200 -200 400 400" role="group" aria-label="Roue des émotions"></svg>
+                    <div id="nahil-emotion" class="nh-emotion" aria-live="polite">Au centre, je choisis la famille. Autour, le mot le plus juste.</div>
+                </div>
             </div>
             </div>
 
@@ -2963,7 +2979,50 @@
             saveData();
         }
 
+        // Roue des émotions : 6 familles au centre, 3 nuances chacune autour. Rien n'est enregistré.
+        const NAHIL_EMOTIONS = [
+            { n: 'Joie', e: '😄', c: '#f7c843', m: ['Content', 'Fier', 'Excité'], tip: 'Je partage ma joie : je raconte ce qui m’a fait plaisir.' },
+            { n: 'Calme', e: '😌', c: '#8fce8a', m: ['Tranquille', 'Confiant', 'Rassuré'], tip: 'Je profite de ce moment et je remarque ce qui m’aide à me sentir bien.' },
+            { n: 'Surprise', e: '😮', c: '#f6a35c', m: ['Étonné', 'Curieux', 'Perdu'], tip: 'Je pose une question pour comprendre ce qui se passe.' },
+            { n: 'Peur', e: '😨', c: '#b79ad9', m: ['Inquiet', 'Stressé', 'Timide'], tip: 'Je le dis à un adulte en qui j’ai confiance. Je souffle doucement 5 fois.' },
+            { n: 'Tristesse', e: '😢', c: '#8fc0ea', m: ['Déçu', 'Seul', 'Vexé'], tip: 'J’ai le droit de pleurer. Je demande un câlin ou je parle à quelqu’un.' },
+            { n: 'Colère', e: '😠', c: '#ee8078', m: ['Énervé', 'Frustré', 'Jaloux'], tip: 'Je m’éloigne un moment, je respire 5 fois, puis je dis avec des mots ce qui ne va pas.' }
+        ];
+
+        function renderNahilWheel() {
+            const svg = document.getElementById('nahil-wheel');
+            if (!svg || svg.childElementCount) return;
+            const pt = (r, a) => `${(r * Math.cos(a * Math.PI / 180)).toFixed(2)} ${(r * Math.sin(a * Math.PI / 180)).toFixed(2)}`;
+            const arc = (r1, r2, a, b) => `M${pt(r1, a)}L${pt(r2, a)}A${r2} ${r2} 0 0 1 ${pt(r2, b)}L${pt(r1, b)}A${r1} ${r1} 0 0 0 ${pt(r1, a)}Z`;
+            const slice = (i, word, d, label) => `<g class="nh-slice" role="button" tabindex="0" data-i="${i}" data-word="${word}" aria-label="${word}">${d}${label}</g>`;
+            svg.innerHTML = NAHIL_EMOTIONS.map((em, i) => {
+                const start = -120 + i * 60, mid = start + 30;
+                const [x, y] = pt(66, mid).split(' ').map(Number);
+                const family = slice(i, em.n, `<path d="${arc(0.1, 100, start, start + 60)}" fill="${em.c}"/>`,
+                    `<text x="${x}" y="${y - 6}" font-size="22">${em.e}</text><text x="${x}" y="${y + 17}" font-size="13">${em.n}</text>`);
+                const nuances = em.m.map((word, k) => {
+                    const a = start + k * 20, c = a + 10;
+                    const flip = Math.cos(c * Math.PI / 180) < 0; // texte jamais à l'envers
+                    return slice(i, word, `<path d="${arc(100, 196, a, a + 20)}" fill="${em.c}" fill-opacity=".45"/>`,
+                        `<text transform="rotate(${flip ? c + 180 : c}) translate(${flip ? -148 : 148} 0)" font-size="14">${word}</text>`);
+                }).join('');
+                return family + nuances;
+            }).join('');
+            const pick = (ev) => {
+                const g = ev.target.closest('.nh-slice');
+                if (!g) return;
+                svg.querySelectorAll('.nh-slice').forEach(el => el.classList.toggle('on', el === g));
+                const em = NAHIL_EMOTIONS[g.dataset.i];
+                const box = document.getElementById('nahil-emotion');
+                box.style.borderColor = em.c;
+                box.innerHTML = `<b>${em.e} Je me sens ${g.dataset.word === em.n ? 'dans la famille « ' + em.n + ' »' : g.dataset.word.toLowerCase()}</b>${em.tip}`;
+            };
+            svg.addEventListener('click', pick);
+            svg.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(ev); } });
+        }
+
         function renderNahil() {
+            renderNahilWheel();
             const box = document.getElementById('nahil-rules');
             if (!box) return;
             if (!nahilWeekStart) nahilWeekStart = getMondayOfWeek(new Date());
