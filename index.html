@@ -10222,6 +10222,7 @@
                     + '<p class="text-sm text-slate-500">Les photos sont en carré. Touche ✂ pour choisir le cadrage, décoche celles à ne pas partager.</p>'
                     + '<div data-grid class="grid grid-cols-4 sm:grid-cols-5 gap-2"></div>'
                     + '<label class="flex items-center gap-2 text-sm text-slate-700"><input data-captions type="checkbox" checked class="w-4 h-4">Avec le titre et la date de chaque moment</label>'
+                    + '<label class="flex items-center gap-2 text-sm text-slate-700"><input data-messy type="checkbox" checked class="w-4 h-4">Photos un peu en vrac (penchées, comme posées à la main)</label>'
                     + '<details data-texts class="rounded-xl border border-slate-200 p-2"><summary class="cursor-pointer text-sm font-semibold text-slate-700">✏️ Modifier les textes des cartes</summary>'
                     + '<p class="mt-1 text-xs text-slate-400">Ces changements ne concernent que l’affiche, ton bilan reste comme il est.</p><div data-list class="mt-2 space-y-2"></div></details>'
                     + '<label class="block text-sm text-slate-500">Grand mot au centre<input data-word type="text" maxlength="30" value="Merci" class="mt-1 w-full rounded-xl border border-slate-200 p-2 text-base text-slate-800"></label>'
@@ -10313,6 +10314,7 @@
                     if (!sources.length) { message('Choisis au moins une photo.'); return; }
                     var word = box.querySelector('[data-word]').value.trim();
                     var small = box.querySelector('[data-line]').value.trim();
+                    var messy = box.querySelector('[data-messy]').checked;
                     closePoster();
                     message('Préparation de l’affiche…', 'info');
                     var images = sources.map(function (src) { var img = new Image(); img.src = src; return img; });
@@ -10322,7 +10324,7 @@
                     ready.push(loadScriptFont().catch(function () { handwritten = false; }));
                     Promise.all(ready).then(function () {
                         if (!handwritten) message('La police manuscrite n’a pas pu être chargée : police de secours utilisée.');
-                        drawPoster(images, word, small, THEMES[themeIndex], captions).toBlob(function (blob) {
+                        drawPoster(images, word, small, THEMES[themeIndex], captions, messy).toBlob(function (blob) {
                             if (blob) savePdf(blob, 'affiche-merci-2026.jpg');
                             else message('L’affiche n’a pas pu être créée.');
                         }, 'image/jpeg', 0.92);
@@ -10330,9 +10332,67 @@
                 });
                 $('content').appendChild(box);
             }
+            // En vrac : les cartes entourent le grand mot (au-dessus, à gauche, à droite, en dessous).
+            function layoutAround(n, W, H, pad, captions, textSize) {
+                var margin = 24, holeW = 410, holeH = 230, best = null;
+                for (var cols = 2; cols <= 8; cols++) {
+                    for (var rows = 2; rows <= 12; rows++) {
+                        var cw = (W - 2 * margin) / cols, ch = (H - 2 * margin) / rows;
+                        var under = captions ? Math.round(textSize(cw) * 4.9) : 0;
+                        var side = Math.min(cw - 2 * pad - 10, ch - under - 2 * pad - 10, 700);
+                        if (side <= 0 || (best && side <= best.side)) continue;
+                        var lines = [], free = 0;
+                        for (var r = 0; r < rows; r++) {
+                            var y0 = margin + r * ch, middle = y0 + ch > H / 2 - holeH && y0 < H / 2 + holeH;
+                            var cells = [];
+                            for (var c = 0; c < cols; c++) {
+                                var x0 = margin + c * cw;
+                                if (middle && x0 + cw > W / 2 - holeW && x0 < W / 2 + holeW) continue;
+                                cells.push(c);
+                            }
+                            lines.push({ cells: cells, middle: middle, count: cells.length });
+                            free += cells.length;
+                        }
+                        if (free >= n) best = { side: side, cw: cw, ch: ch, lines: lines, free: free, under: under, font: textSize(cw) };
+                    }
+                }
+                // Places en trop : retirées en alternant haut et bas, dans les rangées les plus pleines.
+                var lines = best.lines, extra = best.free - n, fromTop = true;
+                while (extra > 0) {
+                    var order = lines.map(function (l, i) { return i; }).filter(function (i) {
+                        return lines[i].count > 0 && (fromTop ? i < lines.length / 2 : i >= Math.floor(lines.length / 2));
+                    });
+                    if (!order.length) order = lines.map(function (l, i) { return i; }).filter(function (i) { return lines[i].count > 0; });
+                    order.sort(function (a, b) {
+                        return lines[b].count - lines[a].count || (fromTop ? a - b : b - a);
+                    });
+                    lines[order[0]].count--;
+                    extra--;
+                    fromTop = !fromTop;
+                }
+                var side = Math.floor(best.side), cardW = side + 2 * pad, cardH = side + 2 * pad + best.under, slots = [];
+                lines.forEach(function (line, r) {
+                    var y = margin + r * best.ch + (best.ch - cardH) / 2;
+                    if (line.middle) {
+                        // De part et d'autre du mot : on remplit depuis les bords, à gauche puis à droite.
+                        var cells = line.cells.slice(), picked = [];
+                        for (var k = 0; k < line.count; k++) picked.push(k % 2 ? cells.pop() : cells.shift());
+                        picked.sort(function (a, b) { return a - b; }).forEach(function (c) {
+                            slots.push({ x: margin + c * best.cw + (best.cw - cardW) / 2, y: y });
+                        });
+                    } else {
+                        var start = (W - line.count * best.cw) / 2;
+                        for (var j = 0; j < line.count; j++) slots.push({ x: start + j * best.cw + (best.cw - cardW) / 2, y: y });
+                    }
+                });
+                return { slots: slots, side: side, cardW: cardW, cardH: cardH, under: best.under, font: best.font, middle: H / 2 };
+            }
+
             // Format A4 : photos carrées (seules, ou en cartes « moments » avec titre et date),
             // au-dessus et au-dessous d'un bandeau central.
-            function drawPoster(images, word, small, theme, captions) {
+            function drawPoster(images, word, small, theme, captions, messy) {
+                // Hasard « fixe » : la même sélection donne toujours la même affiche.
+                function jitter(k) { var v = Math.sin(k * 127.1 + 311.7) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; }
                 var W = 1654, H = 2339, minBand = 480, gap = 26, frame = 8;
                 var canvas = document.createElement('canvas');
                 canvas.width = W; canvas.height = H;
@@ -10344,31 +10404,49 @@
                 if (captions) { minBand = 420; gap = 18; }
                 function textSize(width) { return Math.max(18, Math.min(34, Math.round(width * 0.075))); }
                 // Nombre de colonnes qui donne les plus grands carrés.
-                // Autant de photos au-dessus qu'au-dessous du bandeau (une de plus en haut si le total est impair).
-                var topCount = Math.ceil(n / 2), bottomCount = n - topCount;
-                for (var cols = 1; cols <= Math.max(1, topCount); cols++) {
-                    var halfRows = Math.ceil(topCount / cols);
-                    var r = bottomCount ? 2 * halfRows : halfRows;
-                    var cellW = (W - (cols + 1) * gap) / cols;
-                    var under = captions ? Math.round(textSize(cellW) * 4.9) : 0;
-                    var size = Math.min(cellW - 2 * pad, (H - minBand - (r + 2) * gap) / r - under - 2 * pad, 700);
-                    if (!best || size > best.side) best = { rows: r, half: halfRows, side: size, font: textSize(cellW), under: under };
+                var layout;
+                if (messy) layout = layoutAround(n, W, H, pad, captions, textSize);
+                else {
+                    // Alignées : autant de photos au-dessus qu'au-dessous du bandeau (une de plus en haut si impair).
+                    var topCount = Math.ceil(n / 2), bottomCount = n - topCount;
+                    for (var cols = 1; cols <= Math.max(1, topCount); cols++) {
+                        var halfRows = Math.ceil(topCount / cols);
+                        var r = bottomCount ? 2 * halfRows : halfRows;
+                        var cellW = (W - (cols + 1) * gap) / cols;
+                        var under = captions ? Math.round(textSize(cellW) * 4.9) : 0;
+                        var size = Math.min(cellW - 2 * pad, (H - minBand - (r + 2) * gap) / r - under - 2 * pad, 700);
+                        if (!best || size > best.side) best = { rows: r, half: halfRows, side: size, font: textSize(cellW), under: under };
+                    }
+                    var side0 = Math.floor(best.side), rows = best.rows, topRows = best.half;
+                    var cardW0 = side0 + 2 * pad, cardH0 = side0 + 2 * pad + best.under;
+                    var band = Math.min(560, H - rows * cardH0 - (rows + 2) * gap);
+                    var rowY = (H - rows * cardH0 - (rows - 1) * gap - band) / 2, bandY = 0, slots = [];
+                    for (var row = 0; row < rows; row++) {
+                        if (row === topRows) { bandY = rowY - gap; rowY = bandY + band; }
+                        var inTop = row < topRows;
+                        var half = inTop ? topCount : bottomCount, index = inTop ? row : row - topRows;
+                        var count = Math.floor(half / topRows) + (index < half % topRows ? 1 : 0);
+                        var x = (W - count * cardW0 - (count - 1) * gap) / 2;
+                        for (var col = 0; col < count; col++) slots.push({ x: x + col * (cardW0 + gap), y: rowY });
+                        rowY += cardH0 + gap;
+                    }
+                    if (topRows === rows) bandY = rowY - gap;
+                    layout = { slots: slots, side: side0, cardW: cardW0, cardH: cardH0, under: best.under, font: best.font, middle: bandY + band / 2 };
                 }
-                var side = Math.floor(best.side), rows = best.rows, topRows = best.half;
-                var cardW = side + 2 * pad, cardH = side + 2 * pad + best.under;
-                var band = Math.min(560, H - rows * cardH - (rows + 2) * gap);
-                var y = (H - rows * cardH - (rows - 1) * gap - band) / 2, at = 0, bandY = 0;
-                for (var row = 0; row < rows; row++) {
-                    if (row === topRows) { bandY = y - gap; y = bandY + band; }
-                    var inTop = row < topRows;
-                    var half = inTop ? topCount : bottomCount, index = inTop ? row : row - topRows;
-                    var count = Math.floor(half / topRows) + (index < half % topRows ? 1 : 0);
-                    var x = (W - count * cardW - (count - 1) * gap) / 2;
-                    for (var c = 0; c < count; c++) {
-                        var img = images[at], caption = captions && captions[at];
-                        at++;
+                var side = layout.side, cardW = layout.cardW, cardH = layout.cardH;
+                layout.slots.forEach(function (slot, i) {
+                    var img = images[i], caption = captions && captions[i], at = i + 1;
+                    var left = slot.x, y = slot.y;
                         var cut = Math.min(img.naturalWidth, img.naturalHeight);
-                        var left = x + c * (cardW + gap);
+                        // En vrac : chaque tirage est un peu réduit, décalé et penché (un coup à gauche, un coup à droite).
+                        ctx.save();
+                        if (messy) {
+                            var tilt = (at % 2 ? 1 : -1) * (2.5 + Math.abs(jitter(at)) * 4) * Math.PI / 180;
+                            ctx.translate(left + cardW / 2 + jitter(at + 40) * 9, y + cardH / 2 + jitter(at + 80) * 12);
+                            ctx.rotate(tilt);
+                            ctx.scale(0.93, 0.93);
+                            ctx.translate(-left - cardW / 2, -y - cardH / 2);
+                        }
                         // Carte (ou liseré blanc) avec ombre légère, comme un tirage photo.
                         ctx.shadowColor = 'rgba(0,0,0,0.22)';
                         ctx.shadowBlur = 18;
@@ -10381,19 +10459,17 @@
                         var inner = caption ? 0 : frame;
                         ctx.drawImage(img, (img.naturalWidth - cut) / 2, (img.naturalHeight - cut) / 2, cut, cut,
                             left + pad + inner, y + pad + inner, side - 2 * inner, side - 2 * inner);
-                        if (caption) drawCaption(ctx, caption, left + cardW / 2, y + 2 * pad + side, cardW - 16, best.under, best.font);
-                    }
-                    y += cardH + gap;
-                }
-                if (topRows === rows) bandY = y - gap;
-                var middle = bandY + band / 2;
+                        if (caption) drawCaption(ctx, caption, left + cardW / 2, y + 2 * pad + side, cardW - 16, layout.under, layout.font);
+                        ctx.restore();
+                });
+                var middle = layout.middle;
                 ctx.textAlign = 'center';
                 ctx.fillStyle = theme.word;
                 ctx.font = '700 300px "Bilan26 Manuscrite", cursive';
-                ctx.fillText(word, W / 2, middle + 60, W - 160);
+                ctx.fillText(word, W / 2, middle + 60, messy ? 760 : W - 160);
                 ctx.fillStyle = theme.line;
                 ctx.font = '600 52px ' + PDF_FONT;
-                ctx.fillText(small, W / 2, middle + 180, W - 160);
+                ctx.fillText(small, W / 2, middle + 180, messy ? 760 : W - 160);
                 return canvas;
             }
 
