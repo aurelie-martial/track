@@ -36,6 +36,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="nahil/nahil.css?v=3">
     <script src="nahil/nahil.js?v=3"></script>
+    <script src="bilan-mois/bilan-mois.js?v=1"></script>
     <style>
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
@@ -273,6 +274,7 @@
                                 <span class="w-4 text-center leading-none">📊</span>
                                 Tableau de bord
                             </button>
+                            <button type="button" onclick="openBilanMois()" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-2"><span class="w-4 text-center leading-none">🗓️</span>Bilan du mois</button>
                             <button type="button" onclick="openBilan()" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-2">
                                 <span class="w-4 text-center leading-none">✨</span>
                                 Bilan 2026
@@ -335,6 +337,7 @@
                         </button>
                         <div id="desktop-user-menu" class="hidden absolute right-0 top-full mt-3 w-72 bg-white rounded-2xl shadow-xl border border-slate-100 py-3 z-50">
                             <button type="button" onclick="openDashboard()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">📊</span>Tableau de bord</button>
+                            <button type="button" onclick="openBilanMois()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">🗓️</span>Bilan du mois</button>
                             <button type="button" onclick="openBilan()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">✨</span>Bilan 2026</button>
                             <button type="button" onclick="openNahil()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">👑</span>Espace Nahil</button>
                             <button type="button" onclick="openNotifModal()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">🔔</span>Notifications</button>
@@ -984,6 +987,10 @@
         </section>
 
         <!-- ================= PAGE : ESPACE NAHIL (ouverte depuis le menu du compte) ================= -->
+        <section id="bilan-mois" class="tab-content">
+            <div id="bilan-mois-root" class="space-y-4"></div>
+        </section>
+
         <section id="nahil" class="tab-content">
             <div id="nahil-root"></div>
         </section>
@@ -2008,7 +2015,7 @@
                         appContent.classList.remove('hidden');
                         // Chaque affichage est protégé : si l'un plante (donnée inattendue), les autres
                         // et le tableau de bord s'affichent quand même.
-                        [renderHabits, renderTodos, renderRecipes, renderMealPlanner, renderSportWeekPlanner, renderNahil,
+                        [renderHabits, renderTodos, renderRecipes, renderMealPlanner, renderSportWeekPlanner, renderNahil, renderBilanMois,
                          renderPlanGoals, renderAgenda, renderSport, renderBudget,
                          () => { if (document.getElementById('dashboard').classList.contains('active')) renderDashboard(); },
                          refreshBudgetCategoryOptions, maybeRunDailyBackup
@@ -2564,6 +2571,7 @@
                 renderMealPlanner();
                 renderSportWeekPlanner();
                 renderNahil();
+                renderBilanMois();
                 renderPlanGoals();
                 renderAgenda();
                 renderSport();
@@ -2898,12 +2906,13 @@
             }
 
             if (tabId === 'nahil') renderNahil();
+            if (tabId === 'bilan-mois') renderBilanMois();
             if (tabId === 'dashboard' && typeof renderDashboard === 'function') renderDashboard();
             if (tabId === 'bilan' && typeof renderBilan2026Charts === 'function') renderBilan2026Charts();
 
             // Mémorise l'onglet actif pour le retrouver tel quel au prochain rechargement
             // de la page, plutôt que de toujours revenir sur le habit tracker.
-            if (tabId !== 'dashboard' && tabId !== 'bilan' && tabId !== 'nahil') { try { localStorage.setItem('lilytracker-active-tab', tabId); } catch (e) {} }
+            if (tabId !== 'dashboard' && tabId !== 'bilan' && tabId !== 'nahil' && tabId !== 'bilan-mois') { try { localStorage.setItem('lilytracker-active-tab', tabId); } catch (e) {} }
 
             if (typeof updateImageWeightFooter === 'function') {
                 updateImageWeightFooter();
@@ -5874,7 +5883,7 @@
             // les colonnes et « order » garde l'ordre habituel.
             const cell = (order, html) => `<div class="${order} [&>div]:h-full">${html}</div>`;
             const column = html => `<div class="contents lg:flex lg:flex-col lg:gap-4">${html}</div>`;
-            body.innerHTML = `<div class="contents lg:grid lg:grid-cols-3 lg:col-span-3 lg:gap-4">
+            body.innerHTML = (window.bilanMoisBanner ? window.bilanMoisBanner() : '') + `<div class="contents lg:grid lg:grid-cols-3 lg:col-span-3 lg:gap-4">
                     ${cell('max-lg:order-3', weightHtml)}${cell('max-lg:order-4', budgetHtml)}${cell('max-lg:order-7', todoHtml)}
                 </div>`
                 + column(cell('max-lg:order-1', mealsHtml) + cell('max-lg:order-5', habitsHtml))
