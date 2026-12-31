@@ -1,0 +1,62 @@
+/* Onglet Nahil : graphisme de l'affiche « Mes nouvelles règles » */
+.nh { color: #12284c; }
+@media (min-width: 900px) { #nahil-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; } #nahil-rules .nh-rule { margin-bottom: 0; display: flex; flex-direction: column; } #nahil-rules .nh-days { margin-top: auto; padding-top: 8px; } }
+.nh-week { display: flex; align-items: center; justify-content: center; gap: 12px; font-weight: 700; font-size: .9rem; }
+.nh-week button { width: 36px; height: 36px; border-radius: 50%; background: #12284c; color: #fff; font-size: 1.3rem; line-height: 1; }
+.nh-score { text-align: center; font-weight: 700; color: #17704a; margin: 8px 0 12px; font-size: .9rem; }
+.nh-rule { background: #fffdf8; border: 2px solid #e4dccb; border-radius: 16px; padding: 8px; margin-bottom: 8px; }
+.nh-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.nh-num { flex: none; width: 46px; align-self: stretch; min-height: 52px; display: flex; align-items: center; justify-content: center; background: var(--c); color: #fff; font-weight: 800; font-size: 1.7rem; border-radius: 10px 14px 9px 12px; }
+.nh-text { flex: 1; min-width: 0; font-weight: 800; text-transform: uppercase; font-size: .85rem; line-height: 1.25; }
+.nh-text em { display: block; font-style: normal; color: var(--c); }
+.nh-text small { display: block; text-transform: none; font-weight: 600; font-size: .72rem; margin-top: 2px; }
+.nh-img { width: 100%; height: 120px; object-fit: contain; }
+.nh-emo { text-align: center; font-size: 2.6rem; line-height: 120px; white-space: nowrap; }
+.nh-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 8px; }
+.nh-days button { height: 38px; border-radius: 10px; border: 2px solid #e4dccb; background: #fff; font-size: .7rem; font-weight: 700; color: #7a7f8c; line-height: 1.1; }
+.nh-days button.on { background: var(--c); border-color: var(--c); color: #fff; }
+.nh-days button.away { opacity: .35; }
+.nh-days button.today { border-color: #12284c; }
+.nh-goal { display: flex; justify-content: space-between; align-items: center; font-size: .78rem; font-weight: 700; margin-top: 8px; }
+.nh-goal button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #e4dccb; background: #fff; font-size: 1rem; line-height: 1; margin: 0 4px; }
+.nh-ok { color: #17704a; }
+.nh-ko { color: #c0322b; }
+.nh-foot { background: #12284c; color: #fff; text-align: center; text-transform: uppercase; font-weight: 800; font-size: .85rem; border-radius: 12px; padding: 10px; margin-top: 12px; }
+.nh-foot b { color: #f5b301; }
+.nh-wheel { max-width: 560px; margin: 32px auto 0; text-align: center; }
+.nh-wheel h3 { font-weight: 800; text-transform: uppercase; font-size: 1.1rem; }
+.nh-wheel > p { font-size: .85rem; margin-bottom: 10px; }
+.nh-wheel svg { width: 100%; height: auto; }
+.nh-slice { cursor: pointer; }
+.nh-slice path { stroke: #fff; stroke-width: 2; }
+.nh-slice text { text-anchor: middle; dominant-baseline: middle; font-weight: 700; fill: #12284c; }
+.nh-slice.on path { stroke: #12284c; stroke-width: 3; fill-opacity: 1; }
+.nh-emotion { margin-top: 12px; background: #fff; border: 3px solid #e4dccb; border-radius: 16px; padding: 12px; font-size: .9rem; }
+.nh-emotion b { display: block; margin-bottom: 4px; }
+.nh [hidden] { display: none !important; }
+.nh-menu { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.nh-menu button { padding: 8px 14px; border-radius: 999px; border: 2px solid #12284c; font-weight: 700; font-size: .8rem; background: #fff; }
+.nh-menu button.on { background: #12284c; color: #fff; }
+.nh-away { text-align: center; font-size: .8rem; font-weight: 700; margin-bottom: 12px; }
+.nh-away button { text-decoration: underline; font-weight: 600; margin-left: 6px; }
+#nahil-rules.away .nh-rule { filter: grayscale(1); opacity: .4; }
+#nahil-rules.away button { cursor: default; }
+.nh-wheel[data-panel] { margin-top: 0; }
+.nh-progress table { width: 100%; max-width: 760px; margin: 0 auto; border-collapse: collapse; background: #fff; font-size: .85rem; }
+.nh-progress th { background: #12284c; color: #fff; padding: 10px 6px; font-size: .75rem; }
+.nh-progress td { border-bottom: 1px solid #e4dccb; padding: 10px 6px; text-align: center; font-weight: 700; }
+.nh-progress td small { display: block; font-weight: 600; color: #7a7f8c; }
+.nh-progress td i { display: block; height: 6px; border-radius: 3px; background: #f5b301; margin-top: 4px; }
+.nh-progress tr.away td { color: #9aa0ac; background: #f1f2f4; font-weight: 600; }
+.nh-progress h3 { text-align: center; font-weight: 800; text-transform: uppercase; margin-top: 24px; }
+.nh-legend { text-align: center; font-size: .75rem; margin-bottom: 10px; }
+#nahil-progress-rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.nh-evo { background: #fff; border: 2px solid #e4dccb; border-radius: 16px; padding: 10px; }
+.nh-evo p { display: flex; align-items: center; gap: 8px; font-size: .75rem; font-weight: 700; }
+.nh-badge { flex: none; width: 26px; height: 26px; border-radius: 8px; background: var(--c); color: #fff; display: flex; align-items: center; justify-content: center; }
+.nh-evo-name { flex: 1; text-transform: uppercase; }
+.nh-bars { display: flex; align-items: flex-end; gap: 6px; margin-top: 8px; }
+.nh-bar { flex: 1; max-width: 48px; display: flex; flex-direction: column; align-items: center; font-size: .75rem; }
+.nh-bar i { display: block; width: 100%; border-radius: 5px 5px 0 0; background: #c9cdd6; }
+.nh-bar.ok i { background: #2e9e63; }
+.nh-bar small { font-size: .6rem; white-space: nowrap; color: #7a7f8c; }

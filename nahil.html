@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mon espace">
+<title>Mon espace</title>
+<link rel="stylesheet" href="nahil/nahil.css?v=3">
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, system-ui, sans-serif; background: #f7f9fa; padding: 16px; max-width: 1100px; margin: 0 auto; }
+    button, input { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+    button:disabled { cursor: default; }
+    button:disabled:not(.on) { opacity: .45; }
+    form { max-width: 360px; margin: 20vh auto 0; text-align: center; display: grid; gap: 12px; color: #12284c; }
+    form input { background: #fff; border: 2px solid #e4dccb; border-radius: 12px; padding: 12px; text-align: center; cursor: text; }
+    form button { background: #12284c; color: #fff; border-radius: 999px; padding: 10px 18px; font-weight: 700; }
+    #message { text-align: center; color: #c0322b; font-weight: 700; min-height: 1.4em; margin-bottom: 8px; }
+    /* Les objectifs et les semaines se règlent dans LilyTracker */
+    .nh-away button, .nh-goal button { display: none; }
+    [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<p id="message" role="alert"></p>
+<form id="login" hidden>
+    <h1>👑 Mon espace</h1>
+    <label for="code">Tape ton code</label>
+    <input id="code" type="password" autocomplete="off" autocapitalize="off" autocorrect="off">
+    <button type="submit">Entrer</button>
+</form>
+<main id="space" hidden>
+    <div id="nahil-root"></div>
+</main>
+
+<script src="nahil/nahil.js?v=3"></script>
+<script>
+const API = 'https://europe-west1-lilytracker-995a0.cloudfunctions.net/espaceNahil';
+let code = '', today = '';
+try { code = localStorage.getItem('nahil-code') || ''; } catch (e) {}
+
+// Fonctions que l'application principale fournit aussi à nahil.js
+function formatDateISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function getMondayOfWeek(d) { const x = new Date(d); x.setDate(x.getDate() - (x.getDay() + 6) % 7); x.setHours(0, 0, 0, 0); return x; }
+function isSonDay() { return false; }   // la semaine est fournie par le serveur
+function saveData() {}
+window.nahilCanCheck = iso => iso <= today && iso >= formatDateISO(getMondayOfWeek(new Date(today + 'T12:00:00')));
+
+const $ = id => document.getElementById(id);
+function say(text) { $('message').textContent = text || ''; }
+
+function showLogin() { $('space').hidden = true; $('login').hidden = false; }
+
+function apply(data) {
+    today = data.today;
+    window.nahilSonWeek = data.sonWeek;
+    window.nahilChecks = data.checks;
+    window.nahilGoals = data.goals;
+    $('login').hidden = true;
+    $('space').hidden = false;
+    renderNahil();
+}
+
+// Les envois passent l'un après l'autre : deux touches rapides ne se croisent pas.
+let queue = Promise.resolve(), pending = 0;
+function call(body) {
+    pending++;
+    queue = queue.then(async () => {
+        const headers = { 'x-nahil-code': code };
+        if (body) headers['Content-Type'] = 'application/json';
+        try {
+            const response = await fetch(API, { method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body), cache: 'no-store' });
+            const data = await response.json();
+            pending--;
+            if (response.ok) { say(''); if (pending === 0) apply(data); return true; }
+            if (response.status === 401) { say('Code incorrect.'); showLogin(); }
+            else { say('Ce n’est pas possible pour ce jour.'); if (body) call(); }
+        } catch (e) {
+            pending--;
+            say('Pas de connexion : ce que tu viens de toucher n’est pas enregistré.');
+        }
+        return false;
+    });
+    return queue;
+}
+window.nahilSend = body => call(body);
+
+$('login').addEventListener('submit', async e => {
+    e.preventDefault();
+    code = $('code').value.trim();
+    if (await call()) { try { localStorage.setItem('nahil-code', code); } catch (err) {} }
+});
+
+// Au retour sur la page : on recharge.
+document.addEventListener('visibilitychange', () => { if (code && !document.hidden) call(); });
+
+if (code) call(); else showLogin();
+</script>
+</body>
+</html>

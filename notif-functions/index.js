@@ -10,6 +10,9 @@ const { todayKeys, todayList, applyTick, daySummary, applyPrioTick } = require('
 const { todoSummary, parsePlan, upcomingPosts, calendarDays } = require('./jkme');
 
 const WIDGET_CODE = defineSecret('WIDGET_CODE');
+// Le code de Nahil (12 caractères ou plus).
+const NAHIL_CODE = defineSecret('NAHIL_CODE');
+const nahil = require('./nahil');
 
 initializeApp();
 
@@ -117,4 +120,37 @@ exports.widgetJkme = onRequest({ region: 'europe-west1', secrets: [WIDGET_CODE],
         console.error(error);
         res.status(502).json({ error: 'jkme' });
     }
+});
+
+// Espace Nahil sur son iPad (page nahil.html et widget). Ne lit et n'écrit que les champs nahil* du
+// document : le reste (budget, santé, To Do...) n'est jamais renvoyé.
+const same = (given, expected) => {
+    const a = Buffer.from(given || ''), b = Buffer.from(expected || '');
+    return a.length === b.length && timingSafeEqual(a, b);
+};
+
+exports.espaceNahil = onRequest({ region: 'europe-west1', secrets: [NAHIL_CODE], invoker: 'public', maxInstances: 2, cors: ['https://aurelie-martial.github.io'] }, async (req, res) => {
+    const childCode = NAHIL_CODE.value().trim();
+    if (childCode.length < 12 || !same(req.get('x-nahil-code'), childCode)) { res.status(401).json({ error: 'code' }); return; }
+    const db = getFirestore();
+    const ref = db.doc(`users/${USER_ID}`);
+    const today = todayKeys().iso;
+
+    if (req.method === 'GET') {
+        const data = (await ref.get()).data() || {};
+        res.json({ ...nahil.state(data, today), summary: nahil.summary(data, today) });
+        return;
+    }
+    const body = (req.method === 'POST' && req.body) || {};
+    if (body.action !== 'check') { res.status(400).json({ error: 'demande' }); return; }
+    const result = await db.runTransaction(async tx => {
+        const data = (await tx.get(ref)).data() || {};
+        const nahilChecks = nahil.applyCheck(data, today, body);
+        if (!nahilChecks) return null;
+        tx.update(ref, { nahilChecks });
+        const updated = { ...data, nahilChecks };
+        return { ...nahil.state(updated, today), summary: nahil.summary(updated, today) };
+    });
+    if (!result) { res.status(409).json({ error: 'refus' }); return; }
+    res.json(result);
 });
