@@ -60,6 +60,32 @@
             --color-indigo-900: oklch(34% 0.07 8);
             --color-indigo-950: oklch(25% 0.05 8);
         }
+        /* Onglet Nahil : graphisme de l'affiche « Mes nouvelles règles » */
+        .nh { max-width: 760px; margin: 0 auto; background: #fbf7ee; border-radius: 24px; padding: 18px 12px; color: #12284c; }
+        .nh-head { text-align: center; text-transform: uppercase; font-weight: 800; }
+        .nh-title { font-size: clamp(1.25rem, 5.5vw, 2.1rem); line-height: 1.15; }
+        .nh-band { display: inline-block; background: #17704a; color: #fff; font-size: clamp(1.6rem, 7vw, 2.6rem); line-height: 1.2; padding: 0 26px; border-radius: 10px 18px 8px 16px; transform: rotate(-1deg); }
+        .nh-sub { margin-top: 6px; font-size: .85rem; }
+        .nh-week { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; font-weight: 700; font-size: .9rem; }
+        .nh-week button { width: 36px; height: 36px; border-radius: 50%; background: #12284c; color: #fff; font-size: 1.3rem; line-height: 1; }
+        .nh-score { text-align: center; font-weight: 700; color: #17704a; margin: 8px 0 12px; font-size: .9rem; }
+        .nh-rule { background: #fffdf8; border: 2px solid #e4dccb; border-radius: 16px; padding: 8px; margin-bottom: 8px; }
+        .nh-top { display: flex; align-items: center; gap: 10px; }
+        .nh-num { flex: none; width: 46px; align-self: stretch; min-height: 52px; display: flex; align-items: center; justify-content: center; background: var(--c); color: #fff; font-weight: 800; font-size: 1.7rem; border-radius: 10px 14px 9px 12px; }
+        .nh-text { flex: 1; min-width: 0; font-weight: 800; text-transform: uppercase; font-size: .85rem; line-height: 1.25; }
+        .nh-text em { display: block; font-style: normal; color: var(--c); }
+        .nh-text small { display: block; text-transform: none; font-weight: 600; font-size: .72rem; margin-top: 2px; }
+        .nh-img { flex: none; width: 34%; max-width: 260px; max-height: 90px; object-fit: contain; border-radius: 8px; }
+        .nh-emo { text-align: center; font-size: 2.6rem; line-height: 84px; white-space: nowrap; }
+        .nh-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 8px; }
+        .nh-days button { height: 38px; border-radius: 10px; border: 2px solid #e4dccb; background: #fff; font-size: .7rem; font-weight: 700; color: #7a7f8c; line-height: 1.1; }
+        .nh-days button.on { background: var(--c); border-color: var(--c); color: #fff; }
+        .nh-days button.away { opacity: .35; }
+        .nh-days button.today { border-color: #12284c; }
+        .nh-goal { text-align: right; font-size: .72rem; font-weight: 700; margin-top: 4px; }
+        .nh-foot { background: #12284c; color: #fff; text-align: center; text-transform: uppercase; font-weight: 800; font-size: .85rem; border-radius: 12px; padding: 10px; margin-top: 12px; }
+        .nh-foot b { color: #f5b301; }
+        @media (max-width: 639px) { .nh-top { flex-wrap: wrap; } .nh-img { width: 100%; max-width: none; max-height: 84px; } }
         .tab-content {
             display: none;
         }
@@ -309,6 +335,9 @@
                     </button>
                     <button onclick="switchTab('budget')" id="btn-budget" class="tab-btn flex-1 md:flex-none px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
                         💰 Budget
+                    </button>
+                    <button onclick="switchTab('nahil')" id="btn-nahil" class="tab-btn flex-1 md:flex-none px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
+                        👑 Nahil
                     </button>
                 </nav>
 
@@ -974,6 +1003,25 @@
             </div>
             </div>
             <!-- /SOUS-ONGLET: RECETTES -->
+        </section>
+
+        <!-- ================= PARTIE NAHIL : règles de la rentrée à cocher ================= -->
+        <section id="nahil" class="tab-content">
+            <div class="nh">
+                <header class="nh-head">
+                    <p class="nh-title">👑 Mes nouvelles règles</p>
+                    <p class="nh-band">pour Nahil</p>
+                    <p class="nh-sub">Pour une rentrée au top !</p>
+                </header>
+                <div class="nh-week">
+                    <button type="button" onclick="moveNahilWeek(-1)" aria-label="Semaine précédente">‹</button>
+                    <span id="nahil-week-label"></span>
+                    <button type="button" onclick="moveNahilWeek(1)" aria-label="Semaine suivante">›</button>
+                </div>
+                <p id="nahil-score" class="nh-score"></p>
+                <div id="nahil-rules"></div>
+                <p class="nh-foot">Des petites habitudes aujourd'hui,<br><b>d'incroyables résultats demain ! ⭐</b></p>
+            </div>
         </section>
 
         <!-- ================= PARTIE BUDGET ================= -->
@@ -1954,6 +2002,7 @@
                         window.mealPlans = data.mealPlans || window.mealPlans;
                         window.mealWeekIdeas = data.mealWeekIdeas || window.mealWeekIdeas;
                         window.mealNoSon = data.mealNoSon || window.mealNoSon;
+                        window.nahilChecks = data.nahilChecks || window.nahilChecks;
                         window.sportWeekPlans = data.sportWeekPlans || window.sportWeekPlans;
                         window.sportWeekDone = data.sportWeekDone || window.sportWeekDone;
                         window.sportWeekPhotos = data.sportWeekPhotos || window.sportWeekPhotos;
@@ -1993,7 +2042,7 @@
                         appContent.classList.remove('hidden');
                         // Chaque affichage est protégé : si l'un plante (donnée inattendue), les autres
                         // et le tableau de bord s'affichent quand même.
-                        [renderHabits, renderTodos, renderRecipes, renderMealPlanner, renderSportWeekPlanner,
+                        [renderHabits, renderTodos, renderRecipes, renderMealPlanner, renderSportWeekPlanner, renderNahil,
                          renderPlanGoals, renderAgenda, renderSport, renderBudget,
                          () => { if (document.getElementById('dashboard').classList.contains('active')) renderDashboard(); },
                          refreshBudgetCategoryOptions, maybeRunDailyBackup
@@ -2176,6 +2225,7 @@
                 if (typeof updateMealWeekSonBadge === 'function') updateMealWeekSonBadge();
                 // Les habitudes « avec mon fils » dépendent des périodes « Mon fils » (type garde)
                 if (typeof renderHabits === 'function') renderHabits();
+                if (typeof renderNahil === 'function') renderNahil();
                 if (window.agendaDayModalDate && typeof openAgendaDayModal === 'function') {
                     openAgendaDayModal(window.agendaDayModalDate);
                 }
@@ -2284,6 +2334,7 @@
                 mealPlans: window.mealPlans,
                 mealWeekIdeas: window.mealWeekIdeas,
                 mealNoSon: window.mealNoSon,
+                nahilChecks: window.nahilChecks,
                 sportWeekPlans: window.sportWeekPlans,
                 sportWeekDone: window.sportWeekDone,
                 sportWeekPhotos: window.sportWeekPhotos,
@@ -2521,6 +2572,7 @@
                 window.mealPlans = data.mealPlans || window.mealPlans;
                 window.mealWeekIdeas = data.mealWeekIdeas || window.mealWeekIdeas;
                 window.mealNoSon = data.mealNoSon || window.mealNoSon;
+                window.nahilChecks = data.nahilChecks || window.nahilChecks;
                 window.sportWeekPlans = data.sportWeekPlans || window.sportWeekPlans;
                 window.sportWeekDone = data.sportWeekDone || window.sportWeekDone;
                         window.sportWeekPhotos = data.sportWeekPhotos || window.sportWeekPhotos;
@@ -2541,6 +2593,7 @@
                 renderRecipes();
                 renderMealPlanner();
                 renderSportWeekPlanner();
+                renderNahil();
                 renderPlanGoals();
                 renderAgenda();
                 renderSport();
@@ -2860,6 +2913,72 @@
 
         let selectedMobileDay = new Date().getDate();
 
+        // ---------- ONGLET NAHIL : les règles de l'affiche, cochées jour par jour ----------
+        // window.nahilChecks : date ISO -> { identifiant de règle: true }
+        const NAHIL_RULES = [
+            { id: 'r1', c: '#173f8a', a: 'Petit dej sportif', b: 'le matin', img: 'r1' },
+            { id: 'toilette', c: '#e8930c', a: 'Faire sa toilette', b: 'sans que ça soit demandé', emo: '🪥 🚿 🧼' },
+            { id: 'r2', c: '#2e8b3a', a: 'Ranger ce qui est sorti', b: 'avant de sortir autre chose', img: 'r2' },
+            { id: 'r4', c: '#6b3f9e', a: 'Apprendre', b: 'des langues', img: 'r4' },
+            { id: 'r5', c: '#16858c', a: 'Définir et', b: 'gérer ses émotions', img: 'r5' },
+            { id: 'r3', c: '#12284c', a: 'Chambre en ordre', b: 'chaque soir', img: 'r3' },
+            { id: 'r7', c: '#d93a32', a: 'Parler correctement', b: 'à maman', img: 'r7' },
+            { id: 'r9', c: '#e8760c', a: 'Aider', b: 'sans râler', img: 'r9' },
+            { id: 'tache', c: '#4d9a2a', a: 'Faire une tâche', b: 'sans que ce soit demandé', img: 'r8' },
+            { id: 'r6', c: '#6b3f9e', a: 'Dodo avant 21h', b: '21h30 selon foot', img: 'r6' }
+        ];
+        window.nahilChecks = {};
+        let nahilWeekStart = null;
+
+        function moveNahilWeek(step) {
+            nahilWeekStart.setDate(nahilWeekStart.getDate() + 7 * step);
+            renderNahil();
+        }
+
+        function toggleNahilCheck(dateStr, ruleId) {
+            const day = window.nahilChecks[dateStr] || {};
+            if (day[ruleId]) delete day[ruleId]; else day[ruleId] = true;
+            if (Object.keys(day).length) window.nahilChecks[dateStr] = day; else delete window.nahilChecks[dateStr];
+            renderNahil();
+            saveData();
+        }
+
+        function renderNahil() {
+            const box = document.getElementById('nahil-rules');
+            if (!box) return;
+            if (!nahilWeekStart) nahilWeekStart = getMondayOfWeek(new Date());
+            const todayStr = formatDateISO(new Date());
+            const days = [...Array(7)].map((_, i) => {
+                const d = new Date(nahilWeekStart); d.setDate(d.getDate() + i);
+                return { d, iso: formatDateISO(d), here: isSonDay(d) };
+            });
+            // Sans aucun jour de garde connu cette semaine (agenda pas encore chargé ou non rempli),
+            // rien n'est grisé.
+            const known = days.some(x => x.here);
+            const fmt = d => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+            document.getElementById('nahil-week-label').textContent = `${fmt(days[0].d)} – ${fmt(days[6].d)}`;
+
+            let stars = 0;
+            box.innerHTML = NAHIL_RULES.map((r, i) => {
+                const done = days.filter(x => window.nahilChecks[x.iso]?.[r.id]).length;
+                stars += done;
+                return `<article class="nh-rule" style="--c:${r.c}">
+                    <div class="nh-top">
+                        <span class="nh-num">${i + 1}</span>
+                        <p class="nh-text">${r.a}<em>${r.b}</em></p>
+                        ${r.img ? `<img class="nh-img" src="nahil/${r.img}.webp" alt="" loading="lazy">` : `<span class="nh-img nh-emo" aria-hidden="true">${r.emo}</span>`}
+                    </div>
+                    <div class="nh-days">${days.map(x => {
+                        const on = !!window.nahilChecks[x.iso]?.[r.id];
+                        const cls = [on ? 'on' : '', known && !x.here ? 'away' : '', x.iso === todayStr ? 'today' : ''].join(' ');
+                        const name = x.d.toLocaleDateString('fr-FR', { weekday: 'long' });
+                        return `<button type="button" class="${cls}" aria-pressed="${on}" aria-label="${name} ${x.d.getDate()}" onclick="toggleNahilCheck('${x.iso}','${r.id}')">${on ? '★' : name.slice(0, 1).toUpperCase() + '<br>' + x.d.getDate()}</button>`;
+                    }).join('')}</div>
+                </article>`;
+            }).join('');
+            document.getElementById('nahil-score').textContent = `⭐ ${stars} étoile${stars > 1 ? 's' : ''} cette semaine`;
+        }
+
         function switchTab(tabId) {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             document.querySelectorAll('.tab-btn').forEach(el => {
@@ -2874,6 +2993,7 @@
                 targetBtn.classList.remove('text-slate-600');
             }
 
+            if (tabId === 'nahil') renderNahil();
             if (tabId === 'dashboard' && typeof renderDashboard === 'function') renderDashboard();
             if (tabId === 'bilan' && typeof renderBilan2026Charts === 'function') renderBilan2026Charts();
 
@@ -9661,7 +9781,7 @@
         window.onload = function() {
             // Rouvre l'onglet où l'on était avant le rechargement (sauvegardé dans le
             // navigateur), plutôt que de toujours revenir sur le habit tracker.
-            const validTabs = ['habit-tracker', 'todo', 'agenda', 'sport-nutrition', 'budget'];
+            const validTabs = ['habit-tracker', 'todo', 'agenda', 'sport-nutrition', 'budget', 'nahil'];
             let savedTab = null;
             try { savedTab = localStorage.getItem('lilytracker-active-tab'); } catch (e) {}
             // Année affichée dans le titre et le pied de page (année en cours, 2026 au minimum).
