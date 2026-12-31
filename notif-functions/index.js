@@ -5,12 +5,12 @@ const { getMessaging } = require('firebase-admin/messaging');
 const { parisNow, composeMenu } = require('./menu');
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
-const { timingSafeEqual } = require('node:crypto');
+const { timingSafeEqual, createHmac } = require('node:crypto');
 const { todayKeys, todayList, applyTick, daySummary, applyPrioTick } = require('./widget');
 const { todoSummary, parsePlan, upcomingPosts, calendarDays } = require('./jkme');
 
 const WIDGET_CODE = defineSecret('WIDGET_CODE');
-// Le code de Nahil (12 caractères ou plus).
+// Le code de Nahil (4 caractères ou plus, essais limités).
 const NAHIL_CODE = defineSecret('NAHIL_CODE');
 const nahil = require('./nahil');
 
@@ -131,10 +131,19 @@ const same = (given, expected) => {
 
 exports.espaceNahil = onRequest({ region: 'europe-west1', secrets: [NAHIL_CODE], invoker: 'public', maxInstances: 2, cors: ['https://aurelie-martial.github.io'] }, async (req, res) => {
     const childCode = NAHIL_CODE.value().trim();
-    if (childCode.length < 12 || !same(req.get('x-nahil-code'), childCode)) { res.status(401).json({ error: 'code' }); return; }
+    const given = req.get('x-nahil-code') || '';
+    if (childCode.length < 4 || !given) { res.status(401).json({ error: 'code' }); return; }
     const db = getFirestore();
     const ref = db.doc(`users/${USER_ID}`);
     const today = todayKeys().iso;
+    const lockRef = db.doc('nahilLock/espace');
+    const wrong = same(given, childCode) ? null : createHmac('sha256', childCode).update(given).digest('hex');
+    const access = await db.runTransaction(async tx => {
+        const verdict = nahil.guard((await tx.get(lockRef)).data(), wrong, today, Date.now());
+        if (verdict.lock) tx.set(lockRef, verdict.lock);
+        return verdict.status;
+    });
+    if (access !== 200) { res.status(access).json({ error: access === 429 ? 'bloque' : 'code' }); return; }
 
     if (req.method === 'GET') {
         const data = (await ref.get()).data() || {};

@@ -53,4 +53,20 @@ function applyCheck(data, today, { date, rule, done }) {
     return checks;
 }
 
-module.exports = { RULES, state, summary, applyCheck };
+// Blocage des essais : le code est court, on limite donc les codes faux DIFFÉRENTS.
+// 5 codes faux -> 15 minutes de blocage ; 20 dans la journée -> blocage jusqu'au lendemain.
+// Le même code faux répété (widget avec un ancien code) ne compte qu'une fois.
+const MAX_BURST = 5, MAX_DAY = 20, PAUSE = 15 * 60 * 1000;
+function guard(lock, wrong, today, now) {
+    const cur = lock && lock.day === today ? lock : { day: today, tried: [], burst: 0, until: (lock && lock.until) || 0 };
+    if (now < cur.until || cur.tried.length >= MAX_DAY) return { status: 429 };
+    if (!wrong) return { status: 200 };
+    if (cur.tried.includes(wrong)) return { status: 401 };
+    const burst = cur.burst + 1;
+    return {
+        status: 401,
+        lock: { day: today, tried: [...cur.tried, wrong], burst: burst % MAX_BURST, until: burst >= MAX_BURST ? now + PAUSE : cur.until }
+    };
+}
+
+module.exports = { RULES, state, summary, applyCheck, guard };

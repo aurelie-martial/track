@@ -86,6 +86,7 @@ function call(body) {
             pending--;
             if (response.ok) { say(''); if (pending === 0) apply(data); return true; }
             if (response.status === 401) { say('Code incorrect.'); showLogin(); }
+            else if (response.status === 429) { say('Trop d’essais. Réessaie plus tard.'); showLogin(); }
             else { say('Ce n’est pas possible pour ce jour.'); if (body) call(); }
         } catch (e) {
             pending--;
