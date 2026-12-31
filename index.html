@@ -95,6 +95,21 @@
         .nh-slice.on path { stroke: #12284c; stroke-width: 3; fill-opacity: 1; }
         .nh-emotion { margin-top: 12px; background: #fff; border: 3px solid #e4dccb; border-radius: 16px; padding: 12px; font-size: .9rem; }
         .nh-emotion b { display: block; margin-bottom: 4px; }
+        .nh [hidden] { display: none !important; }
+        .nh-menu { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+        .nh-menu button { padding: 8px 14px; border-radius: 999px; border: 2px solid #12284c; font-weight: 700; font-size: .8rem; background: #fff; }
+        .nh-menu button.on { background: #12284c; color: #fff; }
+        .nh-away { text-align: center; font-size: .8rem; font-weight: 700; margin-bottom: 12px; }
+        .nh-away button { text-decoration: underline; font-weight: 600; margin-left: 6px; }
+        #nahil-rules.away .nh-rule { filter: grayscale(1); opacity: .4; }
+        #nahil-rules.away button { cursor: default; }
+        .nh-wheel[data-panel] { margin-top: 0; }
+        .nh-progress table { width: 100%; max-width: 760px; margin: 0 auto; border-collapse: collapse; background: #fff; font-size: .85rem; }
+        .nh-progress th { background: #12284c; color: #fff; padding: 10px 6px; font-size: .75rem; }
+        .nh-progress td { border-bottom: 1px solid #e4dccb; padding: 10px 6px; text-align: center; font-weight: 700; }
+        .nh-progress td small { display: block; font-weight: 600; color: #7a7f8c; }
+        .nh-progress td i { display: block; height: 6px; border-radius: 3px; background: #f5b301; margin-top: 4px; }
+        .nh-progress tr.away td { color: #9aa0ac; background: #f1f2f4; font-weight: 600; }
         .tab-content {
             display: none;
         }
@@ -529,19 +544,33 @@
             <!-- SOUS-ONGLET: NAHIL (règles de la rentrée à cocher) -->
             <div id="subtab-nahil" class="subtab-content">
             <div class="nh">
+                <nav class="nh-menu">
+                    <button type="button" data-view="habits" class="on" onclick="showNahilView('habits')">Habitudes</button>
+                    <button type="button" data-view="wheel" onclick="showNahilView('wheel')">Roue des émotions</button>
+                    <button type="button" data-view="progress" onclick="showNahilView('progress')">Évolution</button>
+                </nav>
+                <div data-panel="habits">
                 <div class="nh-week">
                     <button type="button" onclick="moveNahilWeek(-1)" aria-label="Semaine précédente">‹</button>
                     <span id="nahil-week-label"></span>
                     <button type="button" onclick="moveNahilWeek(1)" aria-label="Semaine suivante">›</button>
                 </div>
                 <p id="nahil-score" class="nh-score"></p>
+                <p class="nh-away"><span id="nahil-away-label"></span> <button type="button" onclick="toggleNahilWeekPresence()">Inverser les semaines</button></p>
                 <div id="nahil-rules"></div>
                 <p class="nh-foot">Des petites habitudes aujourd'hui,<br><b>d'incroyables résultats demain ! ⭐</b></p>
-                <div class="nh-wheel">
+                </div>
+                <div class="nh-wheel" data-panel="wheel" hidden>
                     <h3>Ma roue des émotions</h3>
                     <p>Comment je me sens ? Touche la roue.</p>
                     <svg id="nahil-wheel" viewBox="-200 -200 400 400" role="group" aria-label="Roue des émotions"></svg>
                     <div id="nahil-emotion" class="nh-emotion" aria-live="polite">Au centre, je choisis la famille. Autour, le mot le plus juste.</div>
+                </div>
+                <div class="nh-progress" data-panel="progress" hidden>
+                    <table>
+                        <thead><tr><th>Semaine</th><th>⭐ Étoiles</th><th>🏆 Objectifs</th><th>Évolution</th></tr></thead>
+                        <tbody id="nahil-progress-body"></tbody>
+                    </table>
                 </div>
             </div>
             </div>
@@ -2013,6 +2042,7 @@
                         window.mealWeekIdeas = data.mealWeekIdeas || window.mealWeekIdeas;
                         window.mealNoSon = data.mealNoSon || window.mealNoSon;
                         window.nahilChecks = data.nahilChecks || window.nahilChecks;
+                        window.nahilSonWeek = data.nahilSonWeek || window.nahilSonWeek;
                         window.nahilGoals = data.nahilGoals || window.nahilGoals;
                         window.sportWeekPlans = data.sportWeekPlans || window.sportWeekPlans;
                         window.sportWeekDone = data.sportWeekDone || window.sportWeekDone;
@@ -2346,6 +2376,7 @@
                 mealWeekIdeas: window.mealWeekIdeas,
                 mealNoSon: window.mealNoSon,
                 nahilChecks: window.nahilChecks,
+                nahilSonWeek: window.nahilSonWeek,
                 nahilGoals: window.nahilGoals,
                 sportWeekPlans: window.sportWeekPlans,
                 sportWeekDone: window.sportWeekDone,
@@ -2585,6 +2616,7 @@
                 window.mealWeekIdeas = data.mealWeekIdeas || window.mealWeekIdeas;
                 window.mealNoSon = data.mealNoSon || window.mealNoSon;
                 window.nahilChecks = data.nahilChecks || window.nahilChecks;
+                window.nahilSonWeek = data.nahilSonWeek || window.nahilSonWeek;
                 window.nahilGoals = data.nahilGoals || window.nahilGoals;
                 window.sportWeekPlans = data.sportWeekPlans || window.sportWeekPlans;
                 window.sportWeekDone = data.sportWeekDone || window.sportWeekDone;
@@ -3021,6 +3053,73 @@
             svg.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(ev); } });
         }
 
+        function showNahilView(view) {
+            document.querySelectorAll('#subtab-nahil [data-panel]').forEach(el => el.hidden = el.dataset.panel !== view);
+            document.querySelectorAll('#subtab-nahil .nh-menu button').forEach(el => el.classList.toggle('on', el.dataset.view === view));
+        }
+
+        // Une semaine sur deux avec Nahil. window.nahilSonWeek = lundi d'une semaine où il est là
+        // (fixé avec « Inverser les semaines »). Tant qu'il est vide, on le déduit de l'agenda :
+        // celle des deux semaines (celle-ci ou la suivante) qui compte le plus de jours « Mon fils ».
+        window.nahilSonWeek = '';
+
+        function getNahilAnchor() {
+            if (window.nahilSonWeek) return window.nahilSonWeek;
+            const monday = getMondayOfWeek(new Date());
+            const next = new Date(monday); next.setDate(next.getDate() + 7);
+            const count = start => [...Array(7)].filter((_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return isSonDay(d); }).length;
+            return formatDateISO(count(next) > count(monday) ? next : monday);
+        }
+
+        function isNahilWeek(weekISO) {
+            const weeks = Math.round((new Date(weekISO + 'T12:00:00') - new Date(getNahilAnchor() + 'T12:00:00')) / (7 * 86400000));
+            return Math.abs(weeks) % 2 === 0;
+        }
+
+        function toggleNahilWeekPresence() {
+            const d = new Date(getNahilAnchor() + 'T12:00:00'); d.setDate(d.getDate() + 7);
+            window.nahilSonWeek = formatDateISO(d);
+            renderNahil();
+            saveData();
+        }
+
+        // Tableau des semaines, de la première cochée jusqu'à la semaine en cours
+        function renderNahilProgress() {
+            const body = document.getElementById('nahil-progress-body');
+            const current = formatDateISO(getMondayOfWeek(new Date()));
+            const first = Object.keys(window.nahilChecks).sort()[0];
+            const d = getMondayOfWeek(first ? new Date(first + 'T12:00:00') : new Date());
+            const rows = [];
+            for (; formatDateISO(d) <= current; d.setDate(d.getDate() + 7)) {
+                const week = formatDateISO(d);
+                const days = [...Array(7)].map((_, i) => { const x = new Date(d); x.setDate(x.getDate() + i); return formatDateISO(x); });
+                const counts = NAHIL_RULES.map(r => days.filter(iso => window.nahilChecks[iso]?.[r.id]).length);
+                rows.push({
+                    week, label: d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }),
+                    stars: counts.reduce((a, b) => a + b, 0),
+                    won: NAHIL_RULES.filter((r, i) => counts[i] >= getNahilGoal(week, r.id)).length,
+                    here: isNahilWeek(week)
+                });
+            }
+            const max = Math.max(1, ...rows.map(r => r.stars));
+            let previous = null;
+            body.innerHTML = rows.map(r => {
+                const away = !r.here && !r.stars;
+                let trend = '—';
+                if (!away) {
+                    if (previous !== null) {
+                        const diff = r.stars - previous;
+                        trend = diff > 0 ? `<span class="nh-ok">▲ +${diff}</span>` : diff < 0 ? `<span class="nh-ko">▼ ${diff}</span>` : '= 0';
+                    }
+                    previous = r.stars;
+                }
+                if (away) return `<tr class="away"><td>${r.label}</td><td colspan="3">Semaine sans Nahil</td></tr>`;
+                return `<tr><td>${r.label}${r.week === current ? '<small>en cours</small>' : ''}</td>
+                    <td><b>${r.stars}</b><i style="width:${Math.round(r.stars / max * 100)}%"></i></td>
+                    <td>${r.won} / ${NAHIL_RULES.length}</td><td>${r.week === current ? '⏳' : trend}</td></tr>`;
+            }).reverse().join('');
+        }
+
         function renderNahil() {
             renderNahilWheel();
             const box = document.getElementById('nahil-rules');
@@ -3029,16 +3128,16 @@
             const todayStr = formatDateISO(new Date());
             const days = [...Array(7)].map((_, i) => {
                 const d = new Date(nahilWeekStart); d.setDate(d.getDate() + i);
-                return { d, iso: formatDateISO(d), here: isSonDay(d) };
+                return { d, iso: formatDateISO(d) };
             });
-            // Sans aucun jour de garde connu cette semaine (agenda pas encore chargé ou non rempli),
-            // rien n'est grisé.
-            const known = days.some(x => x.here);
             const fmt = d => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
             document.getElementById('nahil-week-label').textContent = `${fmt(days[0].d)} – ${fmt(days[6].d)}`;
 
             let stars = 0, won = 0;
             const week = days[0].iso;
+            const here = isNahilWeek(week);
+            box.classList.toggle('away', !here);
+            document.getElementById('nahil-away-label').textContent = here ? 'Semaine avec Nahil' : 'Semaine sans Nahil';
             const over = days[6].iso < todayStr;
             box.innerHTML = NAHIL_RULES.map((r, i) => {
                 const done = days.filter(x => window.nahilChecks[x.iso]?.[r.id]).length;
@@ -3055,21 +3154,23 @@
                     </div>
                     <div class="nh-days">${days.map(x => {
                         const on = !!window.nahilChecks[x.iso]?.[r.id];
-                        const cls = [on ? 'on' : '', known && !x.here ? 'away' : '', x.iso === todayStr ? 'today' : ''].join(' ');
+                        const cls = [on ? 'on' : '', x.iso === todayStr ? 'today' : ''].join(' ');
                         const name = x.d.toLocaleDateString('fr-FR', { weekday: 'long' });
-                        return `<button type="button" class="${cls}" aria-pressed="${on}" aria-label="${name} ${x.d.getDate()}" onclick="toggleNahilCheck('${x.iso}','${r.id}')">${on ? '★' : name.slice(0, 1).toUpperCase() + '<br>' + x.d.getDate()}</button>`;
+                        return `<button type="button" class="${cls}" aria-pressed="${on}" ${here ? '' : 'disabled'} aria-label="${name} ${x.d.getDate()}" onclick="toggleNahilCheck('${x.iso}','${r.id}')">${on ? '★' : name.slice(0, 1).toUpperCase() + '<br>' + x.d.getDate()}</button>`;
                     }).join('')}</div>
                     <div class="nh-goal">
                         <span>Objectif
-                            <button type="button" aria-label="Baisser l'objectif" onclick="setNahilGoal('${week}','${r.id}',${goal - 1})">−</button>
+                            <button type="button" ${here ? '' : 'disabled'} aria-label="Baisser l'objectif" onclick="setNahilGoal('${week}','${r.id}',${goal - 1})">−</button>
                             <b>${goal} j</b>
-                            <button type="button" aria-label="Augmenter l'objectif" onclick="setNahilGoal('${week}','${r.id}',${goal + 1})">+</button>
+                            <button type="button" ${here ? '' : 'disabled'} aria-label="Augmenter l'objectif" onclick="setNahilGoal('${week}','${r.id}',${goal + 1})">+</button>
                         </span>
                         <span class="${ok ? 'nh-ok' : over ? 'nh-ko' : ''}">${status}${over ? ` (${done} / ${goal})` : ''}</span>
                     </div>
                 </article>`;
             }).join('');
             document.getElementById('nahil-score').textContent = `⭐ ${stars} étoile${stars > 1 ? 's' : ''} · 🏆 ${won} / ${NAHIL_RULES.length} objectifs réussis`;
+            document.getElementById('nahil-score').hidden = !here;
+            renderNahilProgress();
         }
 
         function switchTab(tabId) {
