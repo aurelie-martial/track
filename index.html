@@ -62,18 +62,18 @@
         }
         /* Onglet Nahil : graphisme de l'affiche « Mes nouvelles règles » */
         .nh { color: #12284c; }
-        @media (min-width: 900px) { #nahil-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } #nahil-rules .nh-rule { margin-bottom: 0; display: flex; flex-direction: column; } #nahil-rules .nh-days { margin-top: auto; padding-top: 8px; } }
+        @media (min-width: 900px) { #nahil-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; } #nahil-rules .nh-rule { margin-bottom: 0; display: flex; flex-direction: column; } #nahil-rules .nh-days { margin-top: auto; padding-top: 8px; } }
         .nh-week { display: flex; align-items: center; justify-content: center; gap: 12px; font-weight: 700; font-size: .9rem; }
         .nh-week button { width: 36px; height: 36px; border-radius: 50%; background: #12284c; color: #fff; font-size: 1.3rem; line-height: 1; }
         .nh-score { text-align: center; font-weight: 700; color: #17704a; margin: 8px 0 12px; font-size: .9rem; }
         .nh-rule { background: #fffdf8; border: 2px solid #e4dccb; border-radius: 16px; padding: 8px; margin-bottom: 8px; }
-        .nh-top { display: flex; align-items: center; gap: 10px; }
+        .nh-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
         .nh-num { flex: none; width: 46px; align-self: stretch; min-height: 52px; display: flex; align-items: center; justify-content: center; background: var(--c); color: #fff; font-weight: 800; font-size: 1.7rem; border-radius: 10px 14px 9px 12px; }
         .nh-text { flex: 1; min-width: 0; font-weight: 800; text-transform: uppercase; font-size: .85rem; line-height: 1.25; }
         .nh-text em { display: block; font-style: normal; color: var(--c); }
         .nh-text small { display: block; text-transform: none; font-weight: 600; font-size: .72rem; margin-top: 2px; }
-        .nh-img { flex: none; width: 34%; max-width: 260px; max-height: 90px; object-fit: contain; border-radius: 8px; }
-        .nh-emo { text-align: center; font-size: 2.6rem; line-height: 84px; white-space: nowrap; }
+        .nh-img { width: 100%; height: 120px; object-fit: contain; }
+        .nh-emo { text-align: center; font-size: 2.6rem; line-height: 120px; white-space: nowrap; }
         .nh-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 8px; }
         .nh-days button { height: 38px; border-radius: 10px; border: 2px solid #e4dccb; background: #fff; font-size: .7rem; font-weight: 700; color: #7a7f8c; line-height: 1.1; }
         .nh-days button.on { background: var(--c); border-color: var(--c); color: #fff; }
@@ -85,7 +85,6 @@
         .nh-ko { color: #c0322b; }
         .nh-foot { background: #12284c; color: #fff; text-align: center; text-transform: uppercase; font-weight: 800; font-size: .85rem; border-radius: 12px; padding: 10px; margin-top: 12px; }
         .nh-foot b { color: #f5b301; }
-        @media (max-width: 639px) { .nh-top { flex-wrap: wrap; } .nh-img { width: 100%; max-width: none; max-height: 84px; } }
         .tab-content {
             display: none;
         }
@@ -2993,7 +2992,7 @@
                     <div class="nh-top">
                         <span class="nh-num">${i + 1}</span>
                         <p class="nh-text">${r.a}<em>${r.b}</em></p>
-                        ${r.img ? `<img class="nh-img" src="nahil/${r.img}.webp" alt="" loading="lazy">` : `<span class="nh-img nh-emo" aria-hidden="true">${r.emo}</span>`}
+                        ${r.img ? `<img class="nh-img" src="nahil/${r.img}.webp?v=2" alt="" loading="lazy">` : `<span class="nh-img nh-emo" aria-hidden="true">${r.emo}</span>`}
                     </div>
                     <div class="nh-days">${days.map(x => {
                         const on = !!window.nahilChecks[x.iso]?.[r.id];
