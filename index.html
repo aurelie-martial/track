@@ -110,6 +110,18 @@
         .nh-progress td small { display: block; font-weight: 600; color: #7a7f8c; }
         .nh-progress td i { display: block; height: 6px; border-radius: 3px; background: #f5b301; margin-top: 4px; }
         .nh-progress tr.away td { color: #9aa0ac; background: #f1f2f4; font-weight: 600; }
+        .nh-progress h3 { text-align: center; font-weight: 800; text-transform: uppercase; margin-top: 24px; }
+        .nh-legend { text-align: center; font-size: .75rem; margin-bottom: 10px; }
+        #nahil-progress-rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+        .nh-evo { background: #fff; border: 2px solid #e4dccb; border-radius: 16px; padding: 10px; }
+        .nh-evo p { display: flex; align-items: center; gap: 8px; font-size: .75rem; font-weight: 700; }
+        .nh-badge { flex: none; width: 26px; height: 26px; border-radius: 8px; background: var(--c); color: #fff; display: flex; align-items: center; justify-content: center; }
+        .nh-evo-name { flex: 1; text-transform: uppercase; }
+        .nh-bars { display: flex; align-items: flex-end; gap: 6px; margin-top: 8px; }
+        .nh-bar { flex: 1; max-width: 48px; display: flex; flex-direction: column; align-items: center; font-size: .75rem; }
+        .nh-bar i { display: block; width: 100%; border-radius: 5px 5px 0 0; background: #c9cdd6; }
+        .nh-bar.ok i { background: #2e9e63; }
+        .nh-bar small { font-size: .6rem; white-space: nowrap; color: #7a7f8c; }
         .tab-content {
             display: none;
         }
@@ -571,6 +583,9 @@
                         <thead><tr><th>Semaine</th><th>⭐ Étoiles</th><th>🏆 Objectifs</th><th>Évolution</th></tr></thead>
                         <tbody id="nahil-progress-body"></tbody>
                     </table>
+                    <h3>Règle par règle</h3>
+                    <p class="nh-legend">Nombre de jours réussis par semaine. En vert : objectif atteint.</p>
+                    <div id="nahil-progress-rules"></div>
                 </div>
             </div>
             </div>
@@ -3095,7 +3110,7 @@
                 const days = [...Array(7)].map((_, i) => { const x = new Date(d); x.setDate(x.getDate() + i); return formatDateISO(x); });
                 const counts = NAHIL_RULES.map(r => days.filter(iso => window.nahilChecks[iso]?.[r.id]).length);
                 rows.push({
-                    week, label: d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }),
+                    week, counts, label: d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }),
                     stars: counts.reduce((a, b) => a + b, 0),
                     won: NAHIL_RULES.filter((r, i) => counts[i] >= getNahilGoal(week, r.id)).length,
                     here: isNahilWeek(week)
@@ -3118,6 +3133,25 @@
                     <td><b>${r.stars}</b><i style="width:${Math.round(r.stars / max * 100)}%"></i></td>
                     <td>${r.won} / ${NAHIL_RULES.length}</td><td>${r.week === current ? '⏳' : trend}</td></tr>`;
             }).reverse().join('');
+
+            // Une carte par règle : les 8 dernières semaines avec lui, de la plus ancienne à la plus récente
+            const shown = rows.filter(r => r.here || r.stars).slice(-8);
+            document.getElementById('nahil-progress-rules').innerHTML = NAHIL_RULES.map((rule, i) => {
+                const finished = shown.filter(r => r.week !== current);
+                let trend = '';
+                if (finished.length > 1) {
+                    const diff = finished[finished.length - 1].counts[i] - finished[finished.length - 2].counts[i];
+                    trend = diff > 0 ? '<span class="nh-ok">▲ en progrès</span>' : diff < 0 ? '<span class="nh-ko">▼ en baisse</span>' : '<span>= stable</span>';
+                }
+                const bars = shown.map(r => {
+                    const n = r.counts[i], ok = n >= getNahilGoal(r.week, rule.id);
+                    return `<div class="nh-bar${ok ? ' ok' : ''}"><b>${n}</b><i style="height:${Math.max(3, n / 7 * 54)}px"></i><small>${r.label}</small></div>`;
+                }).join('');
+                return `<article class="nh-evo" style="--c:${rule.c}">
+                    <p><span class="nh-badge">${i + 1}</span><span class="nh-evo-name">${rule.a} ${rule.b}</span>${trend}</p>
+                    <div class="nh-bars">${bars}</div>
+                </article>`;
+            }).join('');
         }
 
         function renderNahil() {
