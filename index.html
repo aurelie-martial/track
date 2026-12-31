@@ -337,6 +337,10 @@
                                 <span class="w-4 text-center leading-none">✨</span>
                                 Bilan 2026
                             </button>
+                            <button type="button" onclick="openNahil()" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-2">
+                                <span class="w-4 text-center leading-none">👑</span>
+                                Espace Nahil
+                            </button>
                             <button type="button" onclick="openNotifModal()" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-2">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 11-6 0m6 0H9" />
@@ -392,6 +396,7 @@
                         <div id="desktop-user-menu" class="hidden absolute right-0 top-full mt-3 w-72 bg-white rounded-2xl shadow-xl border border-slate-100 py-3 z-50">
                             <button type="button" onclick="openDashboard()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">📊</span>Tableau de bord</button>
                             <button type="button" onclick="openBilan()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">✨</span>Bilan 2026</button>
+                            <button type="button" onclick="openNahil()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">👑</span>Espace Nahil</button>
                             <button type="button" onclick="openNotifModal()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">🔔</span>Notifications</button>
                             <button id="btn-logout" type="button" onclick="closeUserMenus()" class="w-full text-left px-5 py-3 text-base text-rose-600 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">↪</span>Se déconnecter</button>
                         </div>
@@ -455,7 +460,7 @@
                     Habitudes
                 </button>
                 <button onclick="switchHabitTrackerSubTab('nahil')" id="btn-subtab-nahil" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
-                    Nahil
+                    Espace Nahil
                 </button>
                 <button onclick="switchHabitTrackerSubTab('mood')" id="btn-subtab-mood" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
                     Humeur
@@ -5871,6 +5876,13 @@
         function openBilan() {
             closeUserMenus();
             switchTab('bilan');
+            window.scrollTo({ top: 0 });
+        }
+
+        function openNahil() {
+            closeUserMenus();
+            switchTab('habit-tracker');
+            switchHabitTrackerSubTab('nahil');
             window.scrollTo({ top: 0 });
         }
 
