@@ -10178,6 +10178,7 @@
             }
             var squares = {}; // cadrages carrés choisis (photo -> image), gardés tant que la page reste ouverte
             var framing = null;
+            var posterTexts = {}; // textes retouchés pour l'affiche seulement (le bilan n'est pas modifié)
             function closeFraming() {
                 if (framing) { framing.cropper.destroy(); framing.box.remove(); framing = null; }
             }
@@ -10221,6 +10222,8 @@
                     + '<p class="text-sm text-slate-500">Les photos sont en carré. Touche ✂ pour choisir le cadrage, décoche celles à ne pas partager.</p>'
                     + '<div data-grid class="grid grid-cols-4 sm:grid-cols-5 gap-2"></div>'
                     + '<label class="flex items-center gap-2 text-sm text-slate-700"><input data-captions type="checkbox" checked class="w-4 h-4">Avec le titre et la date de chaque moment</label>'
+                    + '<details data-texts class="rounded-xl border border-slate-200 p-2"><summary class="cursor-pointer text-sm font-semibold text-slate-700">✏️ Modifier les textes des cartes</summary>'
+                    + '<p class="mt-1 text-xs text-slate-400">Ces changements ne concernent que l’affiche, ton bilan reste comme il est.</p><div data-list class="mt-2 space-y-2"></div></details>'
                     + '<label class="block text-sm text-slate-500">Grand mot au centre<input data-word type="text" maxlength="30" value="Merci" class="mt-1 w-full rounded-xl border border-slate-200 p-2 text-base text-slate-800"></label>'
                     + '<label class="block text-sm text-slate-500">Petite ligne<input data-line type="text" maxlength="60" value="pour cette année 2026" class="mt-1 w-full rounded-xl border border-slate-200 p-2 text-base text-slate-800"></label>'
                     + '<div class="text-sm text-slate-500">Couleur du fond<div data-themes class="mt-1 flex gap-3"></div></div>'
@@ -10268,10 +10271,34 @@
                     frame.setAttribute('aria-label', 'Cadrer : ' + card.querySelector('p').textContent);
                     frame.addEventListener('click', function (e) {
                         e.preventDefault();
-                        openFraming(src, function (square) { img.src = square; check.checked = true; });
+                        openFraming(src, function (square) { img.src = square; thumb.src = square; check.checked = true; row.classList.remove('hidden'); });
                     });
                     label.append(check, img, frame);
                     grid.appendChild(label);
+                    var row = document.createElement('div');
+                    row.className = 'flex gap-2 items-start';
+                    var thumb = document.createElement('img');
+                    thumb.src = img.src; thumb.alt = '';
+                    thumb.className = 'w-12 h-12 shrink-0 rounded-lg object-cover';
+                    var fields = document.createElement('div');
+                    fields.className = 'flex-1 min-w-0 space-y-1';
+                    var textKey = label.dataset.title + '|' + src;
+                    var current = posterTexts[textKey] || { title: label.dataset.title, date: label.dataset.date.trim() };
+                    ['title', 'date'].forEach(function (key) {
+                        var input = document.createElement(key === 'title' ? 'textarea' : 'input');
+                        if (key === 'title') input.rows = 2;
+                        input.value = current[key];
+                        input.dataset.key = key;
+                        input.placeholder = key === 'title' ? 'Titre' : 'Date (facultative)';
+                        input.setAttribute('aria-label', input.placeholder);
+                        input.className = 'w-full rounded-lg border border-slate-200 px-2 py-1 text-base text-slate-800';
+                        input.addEventListener('input', function () { current[key] = input.value; posterTexts[textKey] = current; });
+                        fields.appendChild(input);
+                    });
+                    label.dataset.key = textKey;
+                    check.addEventListener('change', function () { row.classList.toggle('hidden', !check.checked); });
+                    row.append(thumb, fields);
+                    box.querySelector('[data-list]').appendChild(row);
                 });
                 if (!grid.children.length) { message('Ajoute d’abord des photos à tes moments.'); return; }
                 box.querySelector('[data-cancel]').addEventListener('click', closePoster);
@@ -10279,7 +10306,10 @@
                     var chosen = Array.prototype.filter.call(grid.children, function (l) { return l.firstChild.checked; });
                     var sources = chosen.map(function (l) { return l.querySelector('img').src; });
                     var captions = box.querySelector('[data-captions]').checked
-                        ? chosen.map(function (l) { return { title: l.dataset.title, date: l.dataset.date.trim() }; }) : null;
+                        ? chosen.map(function (l) {
+                            var t = posterTexts[l.dataset.key] || { title: l.dataset.title, date: l.dataset.date };
+                            return { title: t.title.trim(), date: t.date.trim() };
+                        }) : null;
                     if (!sources.length) { message('Choisis au moins une photo.'); return; }
                     var word = box.querySelector('[data-word]').value.trim();
                     var small = box.querySelector('[data-line]').value.trim();
@@ -10314,20 +10344,25 @@
                 if (captions) { minBand = 420; gap = 18; }
                 function textSize(width) { return Math.max(18, Math.min(34, Math.round(width * 0.075))); }
                 // Nombre de colonnes qui donne les plus grands carrés.
-                for (var cols = 1; cols <= n; cols++) {
-                    var r = Math.ceil(n / cols);
+                // Autant de photos au-dessus qu'au-dessous du bandeau (une de plus en haut si le total est impair).
+                var topCount = Math.ceil(n / 2), bottomCount = n - topCount;
+                for (var cols = 1; cols <= Math.max(1, topCount); cols++) {
+                    var halfRows = Math.ceil(topCount / cols);
+                    var r = bottomCount ? 2 * halfRows : halfRows;
                     var cellW = (W - (cols + 1) * gap) / cols;
                     var under = captions ? Math.round(textSize(cellW) * 4.9) : 0;
                     var size = Math.min(cellW - 2 * pad, (H - minBand - (r + 2) * gap) / r - under - 2 * pad, 700);
-                    if (!best || size > best.side) best = { rows: r, side: size, font: textSize(cellW), under: under };
+                    if (!best || size > best.side) best = { rows: r, half: halfRows, side: size, font: textSize(cellW), under: under };
                 }
-                var side = Math.floor(best.side), rows = best.rows, topRows = Math.ceil(rows / 2);
+                var side = Math.floor(best.side), rows = best.rows, topRows = best.half;
                 var cardW = side + 2 * pad, cardH = side + 2 * pad + best.under;
                 var band = Math.min(560, H - rows * cardH - (rows + 2) * gap);
                 var y = (H - rows * cardH - (rows - 1) * gap - band) / 2, at = 0, bandY = 0;
                 for (var row = 0; row < rows; row++) {
                     if (row === topRows) { bandY = y - gap; y = bandY + band; }
-                    var count = Math.floor(n / rows) + (row < n % rows ? 1 : 0);
+                    var inTop = row < topRows;
+                    var half = inTop ? topCount : bottomCount, index = inTop ? row : row - topRows;
+                    var count = Math.floor(half / topRows) + (index < half % topRows ? 1 : 0);
                     var x = (W - count * cardW - (count - 1) * gap) / 2;
                     for (var c = 0; c < count; c++) {
                         var img = images[at], caption = captions && captions[at];
