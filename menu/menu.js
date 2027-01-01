@@ -17,7 +17,7 @@
         location.reload();
     }
     function addToggles() {
-        ['mobile-user-menu', 'desktop-user-menu'].forEach(function (id) {
+        ['mobile-user-menu'].forEach(function (id) {
             var menu = document.getElementById(id);
             if (!menu) return;
             var b = document.createElement('button');
@@ -65,6 +65,8 @@
     }
 
     function build() {
+        // Téléphone uniquement : sur ordinateur, le menu habituel ne change pas.
+        if (!window.matchMedia('(max-width: 767px)').matches) return;
         addToggles();
         if (!on()) return;
         var old = document.getElementById('btn-habit-tracker').closest('nav');
