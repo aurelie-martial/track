@@ -180,22 +180,27 @@
             var n = v === null ? null : parseInt(v, 10);
             return n === null ? 'bg-slate-50 text-slate-300' : n >= 20 ? 'bg-emerald-100 text-emerald-800' : n >= 10 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700';
         };
+        // Sport (3 fois par semaine, soit 12 par mois) : vert à partir de 12 ; orange de 8 à 11.
+        var sportColor = function (v) {
+            var n = v === null ? null : parseInt(v, 10);
+            return n === null ? 'bg-slate-50 text-slate-300' : n >= 12 ? 'bg-emerald-100 text-emerald-800' : n >= 8 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700';
+        };
         var rows = {}, order = [];
         months.forEach(function (m, k) {
             habits(m).forEach(function (h) {
                 var id = h.category + '|' + h.title;
-                if (!rows[id]) { rows[id] = { title: h.title, rates: months.map(function () { return null; }) }; order.push(id); }
+                if (!rows[id]) { rows[id] = { title: h.title, sport: isSportGroupCategory(h.category), rates: months.map(function () { return null; }) }; order.push(id); }
                 rows[id].rates[k] = h.done + ' j';
             });
         });
         var table = '<table class="w-full table-fixed text-xs"><thead><tr><th class="w-24 sm:w-48"></th>' + months.map(function (m) {
             return '<th class="font-semibold text-slate-400 py-1">' + monthsShortList[m % 12] + '</th>';
         }).join('') + '</tr></thead><tbody>' +
-            line('Sport (activités)', months.map(function (m) { return sport(m).sessions; })) +
+            line('Sport (activités)', months.map(function (m) { return sport(m).sessions; }), sportColor) +
             line('Poids moyen', months.map(function (m) { var w = body(m, 'weight'); return w ? num(w.mean) : null; })) +
-            order.map(function (id) { return line(escapeMealText(rows[id].title), rows[id].rates, color); }).join('') + '</tbody></table>';
+            order.map(function (id) { return line(escapeMealText(rows[id].title), rows[id].rates, rows[id].sport ? sportColor : color); }).join('') + '</tbody></table>';
         return block('📈 Évolution sur ' + months.length + ' mois', 'text-indigo-600', table +
-            compare('Jours faits dans le mois. Vert : 20 ou plus, orange : 10 à 19, rouge : moins de 10.'));
+            compare('Jours faits dans le mois. Vert : 20 ou plus, orange : 10 à 19, rouge : moins de 10. Pour le sport, vert dès 12 (3 fois par semaine), orange de 8 à 11.'));
     }
 
     window.renderBilanMois = function () {
