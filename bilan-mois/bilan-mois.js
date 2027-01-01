@@ -258,10 +258,10 @@
             (weak.length ? '<div class="text-sm text-slate-700"><b>À travailler :</b> ' + names(weak) + '</div>' : '') +
             '<button type="button" onclick="openBilanMois(' + month + ')" class="text-xs font-semibold text-indigo-600">Voir le détail →</button>');
     };
-    // Rappel sur le tableau de bord : 3 derniers jours du mois et 5 premiers du suivant.
+    // Rappel sur le tableau de bord : uniquement les 3 premiers jours du mois suivant.
     window.bilanMoisBanner = function () {
-        var now = new Date(), last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-        var month = now.getDate() > last - 3 ? index(now) : (now.getDate() <= 5 ? index(now) - 1 : null);
+        var now = new Date();
+        var month = now.getDate() <= 3 ? index(now) - 1 : null;
         if (month === null || month < FIRST) return '';
         return '<button type="button" onclick="openBilanMois(' + month + ')" class="col-span-full w-full text-left rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-600 font-semibold text-sm p-4">Ton bilan de ' + name(month) + ' est prêt →</button>';
     };
