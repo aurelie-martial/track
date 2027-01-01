@@ -2,6 +2,8 @@
 // window.vegeMine et window.nahilVeg : lundi ISO -> [aliments cochés]
 window.vegeMine = window.vegeMine || {};
 window.nahilVeg = window.nahilVeg || {};
+// Aliments ajoutés à la main : [{ id, label }]
+window.vegeCustom = window.vegeCustom || [];
 const VEGE_GOAL = 30;
 
 const VEGE_ART = (() => {
@@ -87,12 +89,36 @@ const VEGE_ITEMS = (() => {
             ['muscade', 'Muscade', oval('#8A5A35', 10)],
             ['cannelle', 'Cannelle', l('M9 30L28 11', '#A45A2A', 6) + l('M15 34L34 15', '#8A4620', 6)],
             ['gingembre', 'Gingembre', l('M10 28q10-4 20-8M18 25l-3-11M25 22l7 9', '#D2AE6D', 7)],
-            ['herbesprovence', 'Herbes de Provence', jar('#6F8A45')]
+            ['herbesprovence', 'Herbes de Provence', jar('#6F8A45')],
+            ['mexicaines', 'Épices mexicaines', jar('#B4441F')]
         ]
     };
 })();
 
-const VEGE_TOTAL_IDS = new Set(Object.values(VEGE_ITEMS).flat().map(i => i[0]));
+const vegeEsc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const vegeKey = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const vegeCategories = () => {
+    const { l, c, leaf } = VEGE_ART;
+    const art = c(20, 23, 13, '#8FAF6A') + leaf(20, 11) + l('M14 23h12M20 17v12', '#fff', 3);
+    const added = window.vegeCustom.map(a => [a.id, vegeEsc(a.label), art]);
+    return added.length ? { ...VEGE_ITEMS, 'Mes ajouts': added } : VEGE_ITEMS;
+};
+
+// Nouvel aliment : ajouté à la liste des deux, et coché pour moi.
+function addVege(event) {
+    event.preventDefault();
+    const input = event.target.elements.food;
+    const label = input.value.trim().slice(0, 30);
+    if (!label) return;
+    let found = Object.values(vegeCategories()).flat().find(i => vegeKey(i[1]) === vegeKey(vegeEsc(label)));
+    if (!found) {
+        const id = 'x' + Array.from({ length: 10 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join('');
+        window.vegeCustom = [...window.vegeCustom, { id, label }];
+        found = [id];
+    }
+    input.value = '';
+    if (!vegeList('mine').includes(found[0])) toggleVege('mine', found[0]);
+}
 const vegeWeek = () => formatDateISO(getMondayOfWeek(new Date()));
 const vegeList = who => (who === 'nahil' ? window.nahilVeg : window.vegeMine)[vegeWeek()] || [];
 const vegeCount = who => who === 'mine' && window.vegeMineCount != null ? window.vegeMineCount : vegeList(who).length;
@@ -120,11 +146,14 @@ function renderVegeIn(root, who) {
     else if (who === 'mine') scores = bar('Moi', vegeCount('mine'), 'me') + bar('Nahil', vegeCount('nahil'), 'him');
     else scores = bar('Moi', vegeCount('nahil'), 'him') + bar('Maman', vegeCount('mine'), 'me');
     const ticked = new Set(vegeList(who));
-    const grids = !playing ? '' : Object.entries(VEGE_ITEMS).map(([cat, items]) => `<h4>${cat}</h4><div class="vg-grid">${items.map(([id, label, art]) =>
+    const grids = !playing ? '' : Object.entries(vegeCategories()).map(([cat, items]) => `<h4>${cat}</h4><div class="vg-grid">${items.map(([id, label, art]) =>
         `<button type="button" class="${ticked.has(id) ? 'on' : ''}" aria-pressed="${ticked.has(id)}" onclick="toggleVege('${who}','${id}')"><svg viewBox="0 0 40 40" aria-hidden="true">${art}</svg><span>${label}</span></button>`).join('')}</div>`).join('');
+    const form = who !== 'mine' ? '' : `<form class="vg-add" onsubmit="addVege(event)"><input name="food" maxlength="30" placeholder="Ajouter un aliment" aria-label="Ajouter un aliment" autocomplete="off"><button type="submit">Ajouter</button></form>`;
+    const typed = root.querySelector('.vg-add input')?.value || '';
     root.innerHTML = `<div class="vg vg-${who}"><h3>Défi 30 végétaux</h3>
         <p class="vg-note">${duel ? 'Duel de la semaine' : 'Semaine en solo'} · ${left === 1 ? 'dernier jour' : 'encore ' + left + ' jours'}</p>
-        <div aria-live="polite">${scores}</div>${grids}</div>`;
+        <div aria-live="polite">${scores}</div>${form}${grids}</div>`;
+    if (typed) root.querySelector('.vg-add input').value = typed;
 }
 
 function renderVege() {

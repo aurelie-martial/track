@@ -25,7 +25,7 @@ function goalOf(goals, week, rule) {
 function state(data, today) {
     const mine = (data.vegeMine || {})[mondayOf(today)] || [];
     // De la liste de sa maman, seul le nombre est envoyé.
-    return { today, sonWeek: anchor(data, today), checks: data.nahilChecks || {}, goals: data.nahilGoals || {}, veg: data.nahilVeg || {}, mumVeg: mine.length };
+    return { today, sonWeek: anchor(data, today), checks: data.nahilChecks || {}, goals: data.nahilGoals || {}, veg: data.nahilVeg || {}, mumVeg: mine.length, custom: data.vegeCustom || [] };
 }
 
 // Résumé pour le widget.
