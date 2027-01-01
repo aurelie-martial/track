@@ -36,7 +36,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="nahil/nahil.css?v=3">
     <script src="nahil/nahil.js?v=3"></script>
-    <script src="bilan-mois/bilan-mois.js?v=7"></script>
+    <script src="bilan-mois/bilan-mois.js?v=8"></script>
     <link rel="stylesheet" href="menu/menu.css?v=4">
     <script src="menu/menu.js?v=5"></script>
     <style>
@@ -521,9 +521,6 @@
                 <button onclick="switchTodoSubTab('todo-list')" id="btn-subtab-todo-list" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 bg-white text-indigo-600 shadow-sm">
                     Todo
                 </button>
-                <button onclick="switchTodoSubTab('plan-2026')" id="btn-subtab-plan-2026" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
-                    2026
-                </button>
                 <button onclick="switchTodoSubTab('plan-2027')" id="btn-subtab-plan-2027" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
                     2027
                 </button>
@@ -645,7 +642,7 @@
         <section id="bilan" class="tab-content">
             <!-- BILAN 2026 (contenu privé, chargé depuis Firebase) -->
             <h2 class="text-xl sm:text-2xl font-bold text-slate-800 mb-3">🗂️ Bilan et archives</h2>
-            <div class="menu-sub"><button type="button" onclick="switchTab('bilan-mois')">Bilan du mois</button><button type="button" onclick="switchTab('bilan')" class="is-active" aria-current="page">Bilan 2026</button></div>
+            <div class="menu-sub"><button type="button" onclick="switchTab('bilan-mois')">Bilan du mois</button><button type="button" onclick="switchTab('bilan')" class="is-active" aria-current="page">Bilan 2026</button><button type="button" onclick="switchTab('archive-todo')">Todo 2026</button></div>
             <div id="subtab-bilan-2026" class="space-y-6">
                 <div id="bilan26-content" class="space-y-6"></div>
                 <div id="bilan26-crop" class="hidden fixed inset-0 m-0! z-[105] bg-slate-900/80 items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Recadrer la photo">
@@ -990,8 +987,14 @@
         <!-- ================= PAGE : ESPACE NAHIL (ouverte depuis le menu du compte) ================= -->
         <section id="bilan-mois" class="tab-content">
             <h2 class="text-xl sm:text-2xl font-bold text-slate-800 mb-3">🗂️ Bilan et archives</h2>
-            <div class="menu-sub"><button type="button" onclick="switchTab('bilan-mois')" class="is-active" aria-current="page">Bilan du mois</button><button type="button" onclick="switchTab('bilan')">Bilan 2026</button></div>
+            <div class="menu-sub"><button type="button" onclick="switchTab('bilan-mois')" class="is-active" aria-current="page">Bilan du mois</button><button type="button" onclick="switchTab('bilan')">Bilan 2026</button><button type="button" onclick="switchTab('archive-todo')">Todo 2026</button></div>
             <div id="bilan-mois-root" class="space-y-4"></div>
+        </section>
+
+        <section id="archive-todo" class="tab-content">
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-800 mb-3">🗂️ Bilan et archives</h2>
+            <div class="menu-sub"><button type="button" onclick="switchTab('bilan-mois')">Bilan du mois</button><button type="button" onclick="switchTab('bilan')">Bilan 2026</button><button type="button" onclick="switchTab('archive-todo')" class="is-active" aria-current="page">Todo 2026</button></div>
+            <div id="archive-todo-slot"></div>
         </section>
 
         <section id="nahil" class="tab-content">
@@ -2908,6 +2911,7 @@
                 targetBtn.classList.remove('text-slate-600');
             }
 
+            placeTodoPlan(tabId);
             if (tabId === 'nahil') renderNahil();
             if (tabId === 'bilan-mois') renderBilanMois();
             if (tabId === 'dashboard' && typeof renderDashboard === 'function') renderDashboard();
@@ -2915,7 +2919,7 @@
 
             // Mémorise l'onglet actif pour le retrouver tel quel au prochain rechargement
             // de la page, plutôt que de toujours revenir sur le habit tracker.
-            if (tabId !== 'dashboard' && tabId !== 'bilan' && tabId !== 'nahil' && tabId !== 'bilan-mois') { try { localStorage.setItem('lilytracker-active-tab', tabId); } catch (e) {} }
+            if (tabId !== 'dashboard' && tabId !== 'bilan' && tabId !== 'nahil' && tabId !== 'bilan-mois' && tabId !== 'archive-todo') { try { localStorage.setItem('lilytracker-active-tab', tabId); } catch (e) {} }
 
             if (typeof updateImageWeightFooter === 'function') {
                 updateImageWeightFooter();
@@ -2963,6 +2967,26 @@
             }
             if (typeof syncBudgetNotesHeight === 'function') {
                 requestAnimationFrame(syncBudgetNotesHeight);
+            }
+        }
+
+        // Le panneau du plan annuel est unique : il est déplacé dans « Bilan et archives » pour 2026,
+        // puis remis dans la Todo pour l'année en cours.
+        function placeTodoPlan(tabId) {
+            const panel = document.getElementById('subtab-plan-2026');
+            const slot = document.getElementById('archive-todo-slot');
+            if (tabId === 'archive-todo') {
+                slot.appendChild(panel);
+                panel.classList.add('active');
+                window.planYear = 2026;
+                renderPlanGoals();
+                requestAnimationFrame(scrollGanttToCurrentMonth);
+            } else if (panel.parentNode === slot) {
+                document.getElementById('todo').appendChild(panel);
+                panel.classList.remove('active');
+                window.planYear = Math.max(2026, new Date().getFullYear());
+                if (document.getElementById('btn-subtab-plan-2027').classList.contains('bg-white')) switchTodoSubTab('plan-2027');
+                else renderPlanGoals();
             }
         }
 
