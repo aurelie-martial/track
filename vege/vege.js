@@ -148,6 +148,17 @@ function toggleVege(who, id) {
     else saveData();
 }
 
+// Supprimer un aliment ajouté à la main (et sa case cochée cette semaine, des deux côtés).
+function removeVege(id) {
+    window.vegeCustom = window.vegeCustom.filter(a => a.id !== id);
+    for (const store of [window.vegeMine, window.nahilVeg]) {
+        const list = store[vegeWeek()];
+        if (list) store[vegeWeek()] = list.filter(x => x !== id);
+    }
+    renderVege();
+    saveData();
+}
+
 // who : 'mine' (sous-onglet Santé) ou 'nahil' (Espace Nahil et iPad)
 function renderVegeIn(root, who) {
     const duel = isNahilWeek(vegeWeek());
@@ -162,7 +173,7 @@ function renderVegeIn(root, who) {
     const ticked = new Set(vegeList(who));
     const grids = !playing ? '' : Object.entries(vegeCategories()).map(([cat, items]) => `<h4>${cat}</h4><div class="vg-grid">${items.map(([id, label, art]) =>
         `<button type="button" class="${ticked.has(id) ? 'on' : ''}" aria-pressed="${ticked.has(id)}" onclick="toggleVege('${who}','${id}')"><svg viewBox="0 0 40 40" aria-hidden="true">${art}</svg><span>${label}</span></button>`).join('')}</div>`).join('');
-    const form = who !== 'mine' ? '' : `<form class="vg-add" onsubmit="addVege(event)"><input name="food" maxlength="30" placeholder="Ajouter un aliment" aria-label="Ajouter un aliment" autocomplete="off"><select name="cat" aria-label="Catégorie" required><option value="">Catégorie</option><option value="Fruits">Fruit</option><option value="Légumes">Légume</option><option value="Épices et herbes">Épice ou herbe</option></select><button type="submit">Ajouter</button></form>`;
+    const form = who !== 'mine' ? '' : `<form class="vg-add" onsubmit="addVege(event)"><input name="food" maxlength="30" placeholder="Ajouter un aliment" aria-label="Ajouter un aliment" autocomplete="off"><select name="cat" aria-label="Catégorie" required><option value="">Catégorie</option><option value="Fruits">Fruit</option><option value="Légumes">Légume</option><option value="Épices et herbes">Épice ou herbe</option></select><button type="submit">Ajouter</button></form>${!window.vegeCustom.length ? '' : `<p class="vg-note vg-mine-added">Mes ajouts (touche ✕ pour supprimer)</p><div class="vg-chips">${window.vegeCustom.map(a => `<button type="button" onclick="removeVege('${vegeEsc(a.id)}')" aria-label="Supprimer ${vegeEsc(a.label)}">${vegeEsc(a.label)} ✕</button>`).join('')}</div>`}`;
     const typed = root.querySelector('.vg-add input')?.value || '';
     const chosen = root.querySelector('.vg-add select')?.value || '';
     root.innerHTML = `<div class="vg vg-${who}"><h3>Défi 30 végétaux</h3>
