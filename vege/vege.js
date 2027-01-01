@@ -46,7 +46,8 @@ const VEGE_ITEMS = (() => {
             ['abricot', 'Abricot', round('#F2AA45')],
             ['prune', 'Prune', oval('#6E3F78')],
             ['cerise', 'Cerise', l('M14 27q2-14 12-20M27 27q-1-10-1-20', '#5C8A35') + c(13, 29, 7, '#B8243C') + c(27, 29, 7, '#B8243C')],
-            ['grenade', 'Grenade', round('#A8283A')]
+            ['grenade', 'Grenade', round('#A8283A')],
+            ['passion', 'Fruit de la passion', c(20, 22, 14, '#6E2F5E') + c(20, 22, 10, '#F2C33C') + c(16, 20, 1.8, '#3B2A1A') + c(23, 19, 1.8, '#3B2A1A') + c(21, 26, 1.8, '#3B2A1A')]
         ],
         'Légumes': [
             ['carotte', 'Carotte', root('#EC7B2D')],
@@ -97,11 +98,23 @@ const VEGE_ITEMS = (() => {
 
 const vegeEsc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const vegeKey = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+// Un ajout rejoint sa catégorie (sans catégorie : « Mes ajouts »). S'il porte le nom d'un
+// aliment fourni, il prend sa place et son dessin, pour garder les cases déjà cochées.
 const vegeCategories = () => {
-    const { l, c, leaf } = VEGE_ART;
-    const art = c(20, 23, 13, '#8FAF6A') + leaf(20, 11) + l('M14 23h12M20 17v12', '#fff', 3);
-    const added = window.vegeCustom.map(a => [a.id, vegeEsc(a.label), art]);
-    return added.length ? { ...VEGE_ITEMS, 'Mes ajouts': added } : VEGE_ITEMS;
+    const { l, c, leaf, round, leaves, jar } = VEGE_ART;
+    const art = { 'Fruits': round('#D9708C'), 'Légumes': leaves('#6FA044'), 'Épices et herbes': jar('#8C7A9E') };
+    const other = c(20, 23, 13, '#8FAF6A') + leaf(20, 11) + l('M14 23h12M20 17v12', '#fff', 3);
+    const out = Object.fromEntries(Object.entries(VEGE_ITEMS).map(([cat, items]) => [cat, [...items]]));
+    window.vegeCustom.forEach(a => {
+        const label = vegeEsc(a.label);
+        for (const [cat, items] of Object.entries(out)) {
+            const i = items.findIndex(x => vegeKey(x[1]) === vegeKey(label));
+            if (i >= 0) { items[i] = [a.id, items[i][1], items[i][2]]; return; }
+        }
+        const cat = art[a.cat] ? a.cat : 'Mes ajouts';
+        (out[cat] = out[cat] || []).push([a.id, label, art[a.cat] || other]);
+    });
+    return out;
 };
 
 // Nouvel aliment : ajouté à la liste des deux, et coché pour moi.
@@ -109,11 +122,12 @@ function addVege(event) {
     event.preventDefault();
     const input = event.target.elements.food;
     const label = input.value.trim().slice(0, 30);
+    const cat = event.target.elements.cat.value;
     if (!label) return;
     let found = Object.values(vegeCategories()).flat().find(i => vegeKey(i[1]) === vegeKey(vegeEsc(label)));
     if (!found) {
         const id = 'x' + Array.from({ length: 10 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join('');
-        window.vegeCustom = [...window.vegeCustom, { id, label }];
+        window.vegeCustom = [...window.vegeCustom, { id, label, cat }];
         found = [id];
     }
     input.value = '';
@@ -148,12 +162,14 @@ function renderVegeIn(root, who) {
     const ticked = new Set(vegeList(who));
     const grids = !playing ? '' : Object.entries(vegeCategories()).map(([cat, items]) => `<h4>${cat}</h4><div class="vg-grid">${items.map(([id, label, art]) =>
         `<button type="button" class="${ticked.has(id) ? 'on' : ''}" aria-pressed="${ticked.has(id)}" onclick="toggleVege('${who}','${id}')"><svg viewBox="0 0 40 40" aria-hidden="true">${art}</svg><span>${label}</span></button>`).join('')}</div>`).join('');
-    const form = who !== 'mine' ? '' : `<form class="vg-add" onsubmit="addVege(event)"><input name="food" maxlength="30" placeholder="Ajouter un aliment" aria-label="Ajouter un aliment" autocomplete="off"><button type="submit">Ajouter</button></form>`;
+    const form = who !== 'mine' ? '' : `<form class="vg-add" onsubmit="addVege(event)"><input name="food" maxlength="30" placeholder="Ajouter un aliment" aria-label="Ajouter un aliment" autocomplete="off"><select name="cat" aria-label="Catégorie" required><option value="">Catégorie</option><option value="Fruits">Fruit</option><option value="Légumes">Légume</option><option value="Épices et herbes">Épice ou herbe</option></select><button type="submit">Ajouter</button></form>`;
     const typed = root.querySelector('.vg-add input')?.value || '';
+    const chosen = root.querySelector('.vg-add select')?.value || '';
     root.innerHTML = `<div class="vg vg-${who}"><h3>Défi 30 végétaux</h3>
         <p class="vg-note">${duel ? 'Duel de la semaine' : 'Semaine en solo'} · ${left === 1 ? 'dernier jour' : 'encore ' + left + ' jours'}</p>
         <div aria-live="polite">${scores}</div>${form}${grids}</div>`;
     if (typed) root.querySelector('.vg-add input').value = typed;
+    if (typed && chosen) root.querySelector('.vg-add select').value = chosen;
 }
 
 function renderVege() {
