@@ -104,7 +104,7 @@
 
     function sportBlock(i) {
         var s = sport(i), p = sport(i - 1);
-        if (!s.sessions && !s.activeDays && !s.planned) return block('💪 Sport', 'text-emerald-600', empty('Aucune séance ce mois-ci.'));
+        if (!s.sessions && !s.activeDays && !s.planned) return block('Sport', 'text-emerald-600', empty('Aucune séance ce mois-ci.'));
         var html = '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' + tile(s.sessions, 'activités') + tile(s.activeDays, 'jours actifs') +
             tile(duration(s.minutes), 'de sport') + tile(num(s.calories, 0), 'kcal') + '</div>';
         if (s.planned) html += '<div class="text-sm text-slate-700">Séances prévues réalisées : <b>' + s.done + ' sur ' + s.planned + '</b></div>';
@@ -113,7 +113,7 @@
         }).join('');
         if (p.sessions) html += compare('Par rapport à ' + name(i - 1) + ' : ' + signed(s.sessions - p.sessions) + ' activité(s), ' +
             (s.minutes >= p.minutes ? '+' : '−') + duration(Math.abs(s.minutes - p.minutes)));
-        return block('💪 Sport', 'text-emerald-600', html);
+        return block('Sport', 'text-emerald-600', html);
     }
 
     function curve(values) {
@@ -139,12 +139,12 @@
             if (v) html += '<div class="flex justify-between text-sm text-slate-600"><span>' + f[1] + '</span><span class="font-semibold">' + num(v.last) + f[2] +
                 (v.delta === null ? '' : ' (' + signed(v.delta) + ')') + '</span></div>';
         });
-        return block('⚖️ Poids', 'text-indigo-600', html);
+        return block('Poids', 'text-indigo-600', html);
     }
 
     function habitsBlock(i) {
         var rows = habits(i);
-        if (!rows.length) return block('🌱 Habitudes', 'text-amber-600', empty('Aucune case remplie ce mois-ci.'));
+        if (!rows.length) return block('Habitudes', 'text-amber-600', empty('Aucune case remplie ce mois-ci.'));
         var total = overall(rows), previous = overall(habits(i - 1));
         var sorted = rows.slice().sort(function (a, b) { return b.rate - a.rate || b.done - a.done; });
         var best = sorted.filter(function (h) { return h.rate >= 80; }).slice(0, 3);
@@ -152,8 +152,8 @@
         var html = '<div class="grid grid-cols-2 gap-2">' + tile(total + ' %', 'de réussite') +
             tile(previous === null ? '—' : signed(total - previous, ' pts'), 'vs ' + name(i - 1)) + '</div>';
         var names = function (list) { return list.map(function (h) { return escapeMealText(h.title); }).join(' · '); };
-        if (best.length) html += '<div class="text-sm text-slate-700">🏆 <b>Tes points forts :</b> ' + names(best) + '</div>';
-        if (weak.length) html += '<div class="text-sm text-slate-700">🎯 <b>À travailler :</b> ' + names(weak) + '</div>';
+        if (best.length) html += '<div class="text-sm text-slate-700"><b>Tes points forts :</b> ' + names(best) + '</div>';
+        if (weak.length) html += '<div class="text-sm text-slate-700"><b>À travailler :</b> ' + names(weak) + '</div>';
         var groups = {};
         sorted.forEach(function (h) { (groups[h.category] = groups[h.category] || []).push(h); });
         html += Object.keys(groups).map(function (c) {
@@ -162,7 +162,7 @@
                     h.done + '/' + (h.done + h.missed) + ' · ' + h.rate + ' %</span></div><div class="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-1.5 bg-indigo-500 rounded-full" style="width:' + h.rate + '%"></div></div></div>';
             }).join('') + '</div>';
         }).join('');
-        return block('🌱 Habitudes', 'text-amber-600', html);
+        return block('Habitudes', 'text-amber-600', html);
     }
 
     // Évolution sur les 6 mois qui se terminent au mois affiché.
@@ -199,7 +199,7 @@
             line('Sport (activités)', months.map(function (m) { return sport(m).sessions; }), sportColor) +
             line('Poids moyen', months.map(function (m) { var w = body(m, 'weight'); return w ? num(w.mean) : null; })) +
             order.map(function (id) { return line(escapeMealText(rows[id].title), rows[id].rates, rows[id].sport ? sportColor : color); }).join('') + '</tbody></table>';
-        return block('📈 Évolution sur ' + months.length + ' mois', 'text-indigo-600', table +
+        return block('Évolution sur ' + months.length + ' mois', 'text-indigo-600', table +
             compare('Jours faits dans le mois. Vert : 20 ou plus, orange : 10 à 19, rouge : moins de 10. Pour le sport, vert dès 12 (3 fois par semaine), orange de 8 à 11.'));
     }
 
@@ -248,14 +248,14 @@
         var names = function (list) { return list.map(function (h) { return escapeMealText(h.title); }).join(' · '); };
         var best = sorted.filter(function (h) { return h.rate >= 80; }).slice(0, 3);
         var weak = sorted.filter(function (h) { return h.rate < 50; }).slice(-3).reverse();
-        box.innerHTML = block('🗓️ Résumé de ' + name(month), 'text-indigo-600',
+        box.innerHTML = block('Résumé de ' + name(month), 'text-indigo-600',
             '<div class="grid grid-cols-3 gap-2">' +
             cell('Sport', 'text-emerald-600', s.sessions, 'activité(s) · ' + duration(s.minutes)) +
             cell('Poids', 'text-indigo-600', w ? num(w.last) + ' kg' : '—', w && w.delta !== null ? signed(w.delta, ' kg') : (w ? 'dernière pesée' : 'aucune pesée')) +
             cell('Habitudes', 'text-amber-600', total === null ? '—' : total + ' %', total !== null && previous !== null ? signed(total - previous, ' pts') : 'de réussite') +
             '</div>' +
-            (best.length ? '<div class="text-sm text-slate-700">🏆 <b>Points forts :</b> ' + names(best) + '</div>' : '') +
-            (weak.length ? '<div class="text-sm text-slate-700">🎯 <b>À travailler :</b> ' + names(weak) + '</div>' : '') +
+            (best.length ? '<div class="text-sm text-slate-700"><b>Points forts :</b> ' + names(best) + '</div>' : '') +
+            (weak.length ? '<div class="text-sm text-slate-700"><b>À travailler :</b> ' + names(weak) + '</div>' : '') +
             '<button type="button" onclick="openBilanMois(' + month + ')" class="text-xs font-semibold text-indigo-600">Voir le détail →</button>');
     };
     // Rappel sur le tableau de bord : 3 derniers jours du mois et 5 premiers du suivant.
@@ -263,6 +263,6 @@
         var now = new Date(), last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
         var month = now.getDate() > last - 3 ? index(now) : (now.getDate() <= 5 ? index(now) - 1 : null);
         if (month === null || month < FIRST) return '';
-        return '<button type="button" onclick="openBilanMois(' + month + ')" class="col-span-full w-full text-left rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-600 font-semibold text-sm p-4">🗓️ Ton bilan de ' + name(month) + ' est prêt →</button>';
+        return '<button type="button" onclick="openBilanMois(' + month + ')" class="col-span-full w-full text-left rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-600 font-semibold text-sm p-4">Ton bilan de ' + name(month) + ' est prêt →</button>';
     };
 })();

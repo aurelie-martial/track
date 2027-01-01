@@ -36,7 +36,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="nahil/nahil.css?v=3">
     <script src="nahil/nahil.js?v=3"></script>
-    <script src="bilan-mois/bilan-mois.js?v=8"></script>
+    <script src="bilan-mois/bilan-mois.js?v=9"></script>
     <link rel="stylesheet" href="menu/menu.css?v=4">
     <script src="menu/menu.js?v=5"></script>
     <style>
@@ -386,7 +386,7 @@
         <section id="dashboard" class="tab-content space-y-5">
             <div class="flex items-start justify-between gap-3">
                 <div>
-                    <h2 class="text-xl sm:text-2xl font-bold text-slate-800">📊 Tableau de bord</h2>
+                    <h2 class="text-xl sm:text-2xl font-bold text-slate-800">Tableau de bord</h2>
                     <p id="dashboard-date" class="text-xs sm:text-sm text-slate-400 capitalize"></p>
                 </div>
             </div>
@@ -641,7 +641,7 @@
         <!-- ================= PAGE : BILAN 2026 (ouverte depuis le menu du compte) ================= -->
         <section id="bilan" class="tab-content">
             <!-- BILAN 2026 (contenu privé, chargé depuis Firebase) -->
-            <h2 class="text-xl sm:text-2xl font-bold text-slate-800 mb-3">🗂️ Bilan et archives</h2>
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-800 mb-3">Bilan et archives</h2>
             <div class="menu-sub"><button type="button" onclick="switchTab('bilan-mois')">Bilan du mois</button><button type="button" onclick="switchTab('bilan')" class="is-active" aria-current="page">Bilan 2026</button><button type="button" onclick="switchTab('archive-todo')">Todo 2026</button></div>
             <div id="subtab-bilan-2026" class="space-y-6">
                 <div id="bilan26-content" class="space-y-6"></div>
@@ -986,13 +986,13 @@
 
         <!-- ================= PAGE : ESPACE NAHIL (ouverte depuis le menu du compte) ================= -->
         <section id="bilan-mois" class="tab-content">
-            <h2 class="text-xl sm:text-2xl font-bold text-slate-800 mb-3">🗂️ Bilan et archives</h2>
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-800 mb-3">Bilan et archives</h2>
             <div class="menu-sub"><button type="button" onclick="switchTab('bilan-mois')" class="is-active" aria-current="page">Bilan du mois</button><button type="button" onclick="switchTab('bilan')">Bilan 2026</button><button type="button" onclick="switchTab('archive-todo')">Todo 2026</button></div>
             <div id="bilan-mois-root" class="space-y-4"></div>
         </section>
 
         <section id="archive-todo" class="tab-content">
-            <h2 class="text-xl sm:text-2xl font-bold text-slate-800 mb-3">🗂️ Bilan et archives</h2>
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-800 mb-3">Bilan et archives</h2>
             <div class="menu-sub"><button type="button" onclick="switchTab('bilan-mois')">Bilan du mois</button><button type="button" onclick="switchTab('bilan')">Bilan 2026</button><button type="button" onclick="switchTab('archive-todo')" class="is-active" aria-current="page">Todo 2026</button></div>
             <div id="archive-todo-slot"></div>
         </section>
@@ -5711,7 +5711,7 @@
                     <div class="space-y-1.5">${mealLine(dayPlan, 'Midi', 'lunch')}${mealLine(dayPlan, 'Soir', 'dinner')}</div>
                 </div>`);
             }
-            const mealsHtml = card('🍳 Au menu', 'text-amber-600',
+            const mealsHtml = card('Au menu', 'text-amber-600',
                 `<div class="flex justify-end gap-1.5 -mt-7 mb-2">
                     <button type="button" aria-label="Jour précédent" onclick="event.stopPropagation();const sc=document.getElementById('dash-meals-scroll');sc.scrollBy({left:-sc.clientWidth,behavior:'smooth'})" class="w-7 h-7 rounded-full bg-amber-50 text-amber-700 font-bold leading-none">‹</button>
                     <button type="button" aria-label="Jour suivant" onclick="event.stopPropagation();const sc=document.getElementById('dash-meals-scroll');sc.scrollBy({left:sc.clientWidth,behavior:'smooth'})" class="w-7 h-7 rounded-full bg-amber-50 text-amber-700 font-bold leading-none">›</button>
@@ -5760,7 +5760,7 @@
                 weightContent = `<div class="text-2xl font-extrabold text-slate-800">${String(w).replace('.', ',')} <span class="text-sm font-semibold text-slate-400">kg</span>${delta}</div>
                     <div class="text-[11px] text-slate-400 mt-0.5">Mesure du ${formatDateFRShort(last.date)}</div>`;
             }
-            const weightHtml = card('⚖️ Poids', 'text-indigo-600', weightContent, 'sport');
+            const weightHtml = card('Poids', 'text-indigo-600', weightContent, 'sport');
 
             // Budget : restant pour finir la période en cours + jours avant la paie
             let budgetContent;
@@ -5776,7 +5776,7 @@
             } catch (e) {
                 budgetContent = `<div class="text-sm text-slate-300">Indisponible</div>`;
             }
-            const budgetHtml = card('💰 Restant du mois', 'text-sky-600', budgetContent, 'budget');
+            const budgetHtml = card('Restant du mois', 'text-sky-600', budgetContent, 'budget');
 
             // Habitudes cochées aujourd'hui (mêmes règles que le tableau des habitudes)
             const isRestDay = !!(window.habitRestDays && window.habitRestDays[habitKey]);
@@ -5819,7 +5819,7 @@
                         ? `<div class="text-xs text-slate-500 mt-2.5">À faire : ${todoNames.join(' · ')}</div>`
                         : `<div class="text-xs font-semibold text-emerald-600 mt-2.5">${missedCount ? '✓ Tout est rempli' : '🎉 Tout est coché !'}</div>`);
             }
-            const habitsHtml = card('🌱 Habitudes du jour', 'text-emerald-600', habitsContent, 'habits');
+            const habitsHtml = card('Habitudes du jour', 'text-emerald-600', habitsContent, 'habits');
 
             // Carte Sport unique : séances faites cette semaine (n/objectif, de rouge à vert), séance du
             // jour, et la semaine en 7 pastilles (photo de la séance prévue, ✓ si faite, 😴 sinon).
@@ -5856,7 +5856,7 @@
                     </div>
                     <span class="text-[10px] font-semibold ${d.today ? 'text-indigo-600' : 'text-slate-400'}">${d.label}</span>
                 </div>`).join('')}</div>`;
-            const sportHtml = card('💪 Sport', 'text-emerald-600',
+            const sportHtml = card('Sport', 'text-emerald-600',
                 `<div class="rounded-2xl ${sportTone.bg} border py-3 px-3 flex flex-col items-center justify-center">
                     <div class="${sportTone.fg} flex items-baseline gap-1"><span class="text-5xl font-extrabold leading-none">${sportSessions}</span><span class="text-2xl font-bold leading-none opacity-70">/${SPORT_WEEK_TARGET}</span></div>
                     <div class="text-[11px] font-semibold ${sportTone.sub} mt-1">séance${sportSessions > 1 ? 's' : ''} cette semaine</div>
@@ -5893,7 +5893,7 @@
                            </div>`).join('')}</div>
                    </div>`
                 : '';
-            const moodHtml = card('😊 Humeur', 'text-pink-600',
+            const moodHtml = card('Humeur', 'text-pink-600',
                 avgHtml + areasHtml + compareHtml +
                 (moodComment ? `<div class="text-xs text-slate-500 mt-2 line-clamp-3 whitespace-pre-line">${esc(moodComment)}</div>` : ''), 'mood');
 
@@ -5901,7 +5901,7 @@
             const allTasks = Object.values(window.todoData || {}).flat();
             const doneTasks = allTasks.filter(t => t.completed).length;
             const todoTasks = allTasks.length - doneTasks;
-            const todoHtml = card('🎯 To-do', 'text-violet-600', allTasks.length
+            const todoHtml = card('To-do', 'text-violet-600', allTasks.length
                 ? `<div class="text-2xl font-extrabold text-slate-800">${doneTasks}<span class="text-sm font-semibold text-slate-400"> faite${doneTasks > 1 ? 's' : ''}</span></div>
                    <div class="text-xs ${todoTasks ? 'text-slate-500' : 'font-semibold text-emerald-600'} mt-1.5">${todoTasks ? `${todoTasks} tâche${todoTasks > 1 ? 's' : ''} à faire` : '🎉 Plus rien à faire !'}</div>`
                 : `<div class="text-sm text-slate-300">Aucune tâche</div>`, 'todo');
