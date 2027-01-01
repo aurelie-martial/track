@@ -175,10 +175,10 @@
                 return '<td class="p-0.5"><div class="rounded-md py-1 text-center ' + (cls ? cls(c) : 'bg-slate-50 text-slate-700') + '">' + (c === null ? '·' : c) + '</div></td>';
             }).join('') + '</tr>';
         };
-        // Plus la case est foncée, plus l'habitude a été faite de jours dans le mois.
+        // Vert : 20 jours ou plus ; orange : 10 à 19 ; rouge : moins de 10.
         var color = function (v) {
             var n = v === null ? null : parseInt(v, 10);
-            return n === null ? 'bg-slate-50 text-slate-300' : n >= 20 ? 'bg-indigo-200 text-slate-800' : n >= 10 ? 'bg-indigo-100 text-slate-800' : n > 0 ? 'bg-indigo-50 text-slate-700' : 'bg-slate-50 text-slate-500';
+            return n === null ? 'bg-slate-50 text-slate-300' : n >= 20 ? 'bg-emerald-100 text-emerald-800' : n >= 10 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700';
         };
         var rows = {}, order = [];
         months.forEach(function (m, k) {
@@ -195,7 +195,7 @@
             line('Poids moyen', months.map(function (m) { var w = body(m, 'weight'); return w ? num(w.mean) : null; })) +
             order.map(function (id) { return line(escapeMealText(rows[id].title), rows[id].rates, color); }).join('') + '</tbody></table>';
         return block('📈 Évolution sur ' + months.length + ' mois', 'text-indigo-600', table +
-            compare('Habitudes : nombre de jours faits dans le mois.'));
+            compare('Jours faits dans le mois. Vert : 20 ou plus, orange : 10 à 19, rouge : moins de 10.'));
     }
 
     window.renderBilanMois = function () {
