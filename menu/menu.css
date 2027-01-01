@@ -1,9 +1,11 @@
 /* La barre reste tout en bas, sur téléphone comme sur ordinateur. */
-#menu-principal { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; justify-content: center; gap: 4px; background: #fff; border-top: 1px solid #e2e8f0; padding: 10px 8px calc(18px + env(safe-area-inset-bottom)); }
-#menu-principal button { flex: 1; max-width: 130px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 0; background: transparent; color: #475569; font-size: 11px; font-weight: 600; cursor: pointer; border-radius: 16px; }
-#menu-principal .menu-icon { font-size: 24px; line-height: 1; }
-#menu-principal button.is-active { background: var(--color-indigo-50, #eef2ff); color: var(--color-indigo-600, #4f46e5); }
-body.nouveau-menu { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
+#menu-principal { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; justify-content: center; background: #fff; border-top: 1px solid #e2e8f0; padding: 0 4px max(8px, env(safe-area-inset-bottom)); }
+#menu-principal button { position: relative; flex: 1; max-width: 130px; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 11px 0 4px; border: 0; background: transparent; color: #94a3b8; font-size: 11px; font-weight: 500; cursor: pointer; }
+#menu-principal .menu-icon { width: 26px; height: 26px; }
+#menu-principal button.is-active { color: var(--color-indigo-600, #4f46e5); font-weight: 700; }
+/* Trait au-dessus de l'onglet actif. */
+#menu-principal button.is-active::before { content: ''; position: absolute; top: -1px; left: 14%; right: 14%; height: 3px; background: currentColor; }
+body.nouveau-menu { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
 /* En-tête resserré : l'ancienne barre d'onglets ne laisse plus de vide. */
 body.nouveau-menu header > div { padding-top: 10px; padding-bottom: 10px; gap: 0; }
 @media (max-width: 767px) { body.nouveau-menu .menu-ancienne-zone { display: none; } }
