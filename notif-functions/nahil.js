@@ -23,7 +23,9 @@ function goalOf(goals, week, rule) {
 
 // Ce que l'iPad reçoit : uniquement l'espace Nahil.
 function state(data, today) {
-    return { today, sonWeek: anchor(data, today), checks: data.nahilChecks || {}, goals: data.nahilGoals || {} };
+    const mine = (data.vegeMine || {})[mondayOf(today)] || [];
+    // De la liste de sa maman, seul le nombre est envoyé.
+    return { today, sonWeek: anchor(data, today), checks: data.nahilChecks || {}, goals: data.nahilGoals || {}, veg: data.nahilVeg || {}, mumVeg: mine.length };
 }
 
 // Résumé pour le widget.
@@ -53,6 +55,17 @@ function applyCheck(data, today, { date, rule, done }) {
     return checks;
 }
 
+// Défi 30 végétaux : seulement la semaine en cours, quand il est là.
+function applyVege(data, today, { food, done }) {
+    if (!/^[a-z]{2,20}$/.test(food || '') || typeof done !== 'boolean') return null;
+    const week = mondayOf(today);
+    if (!isWithHim(week, anchor(data, today))) return null;
+    const list = new Set((data.nahilVeg || {})[week] || []);
+    if (done) list.add(food); else list.delete(food);
+    if (list.size > 100) return null;
+    return { ...(data.nahilVeg || {}), [week]: [...list] };
+}
+
 // Blocage des essais : le code est court, on limite donc les codes faux DIFFÉRENTS.
 // 5 codes faux -> 15 minutes de blocage ; 20 dans la journée -> blocage jusqu'au lendemain.
 // Le même code faux répété (widget avec un ancien code) ne compte qu'une fois.
@@ -69,4 +82,4 @@ function guard(lock, wrong, today, now) {
     };
 }
 
-module.exports = { RULES, state, summary, applyCheck, guard };
+module.exports = { RULES, state, summary, applyCheck, applyVege, guard };

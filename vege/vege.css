@@ -1,0 +1,14 @@
+.vg { background: #fff; border: 1px solid #f1e4e8; border-radius: 16px; padding: 16px; color: #1e293b; }
+.vg h3 { font-size: 1.15rem; font-weight: 700; margin: 0; }
+.vg h4 { font-size: .75rem; font-weight: 700; color: #64748b; margin: 16px 0 6px; }
+.vg-note { font-size: .85rem; color: #64748b; margin: 2px 0 8px; }
+.vg-row { display: flex; justify-content: space-between; font-size: .9rem; margin-top: 8px; }
+.vg-bar { height: 9px; border-radius: 5px; background: #f1f5f9; margin-top: 4px; overflow: hidden; }
+.vg-bar i { display: block; height: 100%; }
+.vg-bar .me { background: #b5607a; }
+.vg-bar .him { background: #1d9e75; }
+.vg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; }
+.vg-grid button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; font-size: .72rem; line-height: 1.2; cursor: pointer; touch-action: manipulation; }
+.vg-grid svg { width: 36px; height: 36px; }
+.vg-grid button.on { border: 2px solid #b5607a; background: #fbeaf0; color: #72243e; font-weight: 700; }
+.vg-nahil .vg-grid button.on { border-color: #1d9e75; background: #e1f5ee; color: #085041; }

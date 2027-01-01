@@ -151,13 +151,14 @@ exports.espaceNahil = onRequest({ region: 'europe-west1', secrets: [NAHIL_CODE],
         return;
     }
     const body = (req.method === 'POST' && req.body) || {};
-    if (body.action !== 'check') { res.status(400).json({ error: 'demande' }); return; }
+    if (body.action !== 'check' && body.action !== 'vege') { res.status(400).json({ error: 'demande' }); return; }
     const result = await db.runTransaction(async tx => {
         const data = (await tx.get(ref)).data() || {};
-        const nahilChecks = nahil.applyCheck(data, today, body);
-        if (!nahilChecks) return null;
-        tx.update(ref, { nahilChecks });
-        const updated = { ...data, nahilChecks };
+        const field = body.action === 'vege' ? 'nahilVeg' : 'nahilChecks';
+        const value = body.action === 'vege' ? nahil.applyVege(data, today, body) : nahil.applyCheck(data, today, body);
+        if (!value) return null;
+        tx.update(ref, { [field]: value });
+        const updated = { ...data, [field]: value };
         return { ...nahil.state(updated, today), summary: nahil.summary(updated, today) };
     });
     if (!result) { res.status(409).json({ error: 'refus' }); return; }

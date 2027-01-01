@@ -35,7 +35,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="nahil/nahil.css?v=3">
-    <script src="nahil/nahil.js?v=3"></script>
+    <link rel="stylesheet" href="vege/vege.css?v=1">
+    <script src="vege/vege.js?v=1"></script>
+    <script src="nahil/nahil.js?v=4"></script>
     <script src="bilan-mois/bilan-mois.js?v=10"></script>
     <link rel="stylesheet" href="menu/menu.css?v=5">
     <script src="menu/menu.js?v=5"></script>
@@ -742,6 +744,13 @@
                 <button onclick="switchSportNutritionSubTab('sport')" id="btn-subtab-sport" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
                     Sport
                 </button>
+                <button onclick="switchSportNutritionSubTab('vege')" id="btn-subtab-vege" class="subtab-btn px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-600 hover:text-slate-900">
+                    Défi 30
+                </button>
+            </div>
+
+            <div id="subtab-vege" class="subtab-content">
+                <div id="vege-mine"></div>
             </div>
 
             <!-- SOUS-ONGLET: SPORT -->
@@ -1986,6 +1995,8 @@
                         window.nahilChecks = data.nahilChecks || window.nahilChecks;
                         window.nahilSonWeek = data.nahilSonWeek || window.nahilSonWeek;
                         window.nahilGoals = data.nahilGoals || window.nahilGoals;
+                        window.vegeMine = data.vegeMine || window.vegeMine;
+                        window.nahilVeg = data.nahilVeg || window.nahilVeg;
                         window.sportWeekPlans = data.sportWeekPlans || window.sportWeekPlans;
                         window.sportWeekDone = data.sportWeekDone || window.sportWeekDone;
                         window.sportWeekPhotos = data.sportWeekPhotos || window.sportWeekPhotos;
@@ -2025,7 +2036,7 @@
                         appContent.classList.remove('hidden');
                         // Chaque affichage est protégé : si l'un plante (donnée inattendue), les autres
                         // et le tableau de bord s'affichent quand même.
-                        [renderHabits, renderTodos, renderRecipes, renderMealPlanner, renderSportWeekPlanner, renderNahil, renderBilanMois,
+                        [renderHabits, renderTodos, renderRecipes, renderMealPlanner, renderSportWeekPlanner, renderNahil, renderVege, renderBilanMois,
                          renderPlanGoals, renderAgenda, renderSport, renderBudget,
                          () => { if (document.getElementById('dashboard').classList.contains('active')) renderDashboard(); },
                          refreshBudgetCategoryOptions, maybeRunDailyBackup
@@ -2209,6 +2220,7 @@
                 // Les habitudes « avec mon fils » dépendent des périodes « Mon fils » (type garde)
                 if (typeof renderHabits === 'function') renderHabits();
                 if (typeof renderNahil === 'function') renderNahil();
+                if (typeof renderVege === 'function') renderVege();
                 if (window.agendaDayModalDate && typeof openAgendaDayModal === 'function') {
                     openAgendaDayModal(window.agendaDayModalDate);
                 }
@@ -2320,6 +2332,8 @@
                 nahilChecks: window.nahilChecks,
                 nahilSonWeek: window.nahilSonWeek,
                 nahilGoals: window.nahilGoals,
+                vegeMine: window.vegeMine,
+                nahilVeg: window.nahilVeg,
                 sportWeekPlans: window.sportWeekPlans,
                 sportWeekDone: window.sportWeekDone,
                 sportWeekPhotos: window.sportWeekPhotos,
@@ -2560,6 +2574,8 @@
                 window.nahilChecks = data.nahilChecks || window.nahilChecks;
                 window.nahilSonWeek = data.nahilSonWeek || window.nahilSonWeek;
                 window.nahilGoals = data.nahilGoals || window.nahilGoals;
+                window.vegeMine = data.vegeMine || window.vegeMine;
+                window.nahilVeg = data.nahilVeg || window.nahilVeg;
                 window.sportWeekPlans = data.sportWeekPlans || window.sportWeekPlans;
                 window.sportWeekDone = data.sportWeekDone || window.sportWeekDone;
                         window.sportWeekPhotos = data.sportWeekPhotos || window.sportWeekPhotos;
@@ -2581,6 +2597,7 @@
                 renderMealPlanner();
                 renderSportWeekPlanner();
                 renderNahil();
+                renderVege();
                 renderBilanMois();
                 renderPlanGoals();
                 renderAgenda();
@@ -3041,6 +3058,7 @@
                 requestAnimationFrame(renderSportWeekPlanner);
             }
 
+            if (subtabId === 'vege') renderVege();
             if (subtabId === 'recipes' && typeof updateMealWeekSonBadge === 'function') updateMealWeekSonBadge();
             if (subtabId === 'recipes' && typeof scrollMealPlannerToToday === 'function') {
                 requestAnimationFrame(scrollMealPlannerToToday);
@@ -5648,6 +5666,7 @@
         function openFromDashboard(target) {
             if (target === 'meals') { switchTab('sport-nutrition'); switchSportNutritionSubTab('recipes'); }
             else if (target === 'sport') { switchTab('sport-nutrition'); switchSportNutritionSubTab('sport'); }
+            else if (target === 'vege') { switchTab('sport-nutrition'); switchSportNutritionSubTab('vege'); }
             else if (target === 'budget') { switchTab('budget'); }
             else if (target === 'habits') { switchTab('habit-tracker'); switchHabitTrackerSubTab('habits'); }
             else if (target === 'mood') { switchTab('habit-tracker'); switchHabitTrackerSubTab('mood'); }
@@ -5725,6 +5744,10 @@
                       ontouchmove="if(Math.abs(event.touches[0].clientX-this._sx)>6||Math.abs(event.touches[0].clientY-this._sy)>6)this._moved=true"
                       onscroll="this._moved=true;clearTimeout(this._t);this._t=setTimeout(()=>{this._moved=false},350)"
                       onclick="if(this._moved){event.stopPropagation();event.preventDefault();this._moved=false;}">${mealSlides.join('')}</div>`, 'meals');
+
+            const vegeHtml = card('Défi 30 végétaux', 'text-rose-600', isNahilWeek(vegeWeek())
+                ? `<div class="text-sm text-slate-700">Moi <b>${vegeCount('mine')}</b> · Nahil <b>${vegeCount('nahil')}</b></div>`
+                : `<div class="text-sm text-slate-700"><b>${vegeCount('mine')}</b> / ${VEGE_GOAL} cette semaine</div>`, 'vege');
 
             // Sport du jour
             const sportNote = (window.sportWeekPlans[todayISO] || '').trim();
@@ -5918,7 +5941,7 @@
             body.innerHTML = (window.bilanMoisBanner ? window.bilanMoisBanner() : '') + `<div class="contents lg:grid lg:grid-cols-3 lg:col-span-3 lg:gap-4">
                     ${cell('max-lg:order-3', weightHtml)}${cell('max-lg:order-4', budgetHtml)}${cell('max-lg:order-7', todoHtml)}
                 </div>`
-                + column(cell('max-lg:order-1', mealsHtml) + cell('max-lg:order-5', habitsHtml))
+                + column(cell('max-lg:order-1', mealsHtml) + cell('max-lg:order-5', habitsHtml) + cell('max-lg:order-2', vegeHtml))
                 + column(cell('max-lg:order-2', sportHtml))
                 + column(cell('max-lg:order-6', moodHtml));
         }

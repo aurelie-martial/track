@@ -6,7 +6,9 @@ const NAHIL_HTML = `
                     <button type="button" data-view="habits" class="on" onclick="showNahilView('habits')">Habitudes</button>
                     <button type="button" data-view="wheel" onclick="showNahilView('wheel')">Roue des émotions</button>
                     <button type="button" data-view="progress" onclick="showNahilView('progress')">Évolution</button>
+                    <button type="button" data-view="vege" onclick="showNahilView('vege')">Défi 30</button>
                 </nav>
+                <div data-panel="vege" hidden><div id="vege-nahil"></div></div>
                 <div data-panel="habits">
                 <div class="nh-week">
                     <button type="button" onclick="moveNahilWeek(-1)" aria-label="Semaine précédente">‹</button>
@@ -276,5 +278,6 @@ function renderNahil() {
     document.getElementById('nahil-score').textContent = `⭐ ${stars} étoile${stars > 1 ? 's' : ''} · 🏆 ${won} / ${NAHIL_RULES.length} objectifs réussis`;
     document.getElementById('nahil-score').hidden = !here;
     renderNahilProgress();
+    renderVege();
 }
 
