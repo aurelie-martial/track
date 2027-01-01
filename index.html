@@ -36,8 +36,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="nahil/nahil.css?v=3">
     <script src="nahil/nahil.js?v=3"></script>
-    <script src="bilan-mois/bilan-mois.js?v=6"></script>
-    <link rel="stylesheet" href="menu/menu.css?v=3">
+    <script src="bilan-mois/bilan-mois.js?v=7"></script>
+    <link rel="stylesheet" href="menu/menu.css?v=4">
     <script src="menu/menu.js?v=5"></script>
     <style>
         body {
@@ -276,11 +276,7 @@
                                 <span class="w-4 text-center leading-none">📊</span>
                                 Tableau de bord
                             </button>
-                            <button type="button" onclick="openBilanMois()" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-2"><span class="w-4 text-center leading-none">🗓️</span>Bilan du mois</button>
-                            <button type="button" onclick="openBilan()" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-2">
-                                <span class="w-4 text-center leading-none">✨</span>
-                                Bilan 2026
-                            </button>
+                            <button type="button" onclick="openBilanMois()" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-2"><span class="w-4 text-center leading-none">🗓️</span>Bilan et archives</button>
                             <button type="button" onclick="openNahil()" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-2">
                                 <span class="w-4 text-center leading-none">👑</span>
                                 Espace Nahil
@@ -339,8 +335,7 @@
                         </button>
                         <div id="desktop-user-menu" class="hidden absolute right-0 top-full mt-3 w-72 bg-white rounded-2xl shadow-xl border border-slate-100 py-3 z-50">
                             <button type="button" onclick="openDashboard()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">📊</span>Tableau de bord</button>
-                            <button type="button" onclick="openBilanMois()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">🗓️</span>Bilan du mois</button>
-                            <button type="button" onclick="openBilan()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">✨</span>Bilan 2026</button>
+                            <button type="button" onclick="openBilanMois()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">🗓️</span>Bilan et archives</button>
                             <button type="button" onclick="openNahil()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">👑</span>Espace Nahil</button>
                             <button type="button" onclick="openNotifModal()" class="w-full text-left px-5 py-3 text-base text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">🔔</span>Notifications</button>
                             <button id="btn-logout" type="button" onclick="closeUserMenus()" class="w-full text-left px-5 py-3 text-base text-rose-600 hover:bg-slate-50 font-medium flex items-center gap-3"><span class="w-5 text-center leading-none">↪</span>Se déconnecter</button>
@@ -649,6 +644,8 @@
         <!-- ================= PAGE : BILAN 2026 (ouverte depuis le menu du compte) ================= -->
         <section id="bilan" class="tab-content">
             <!-- BILAN 2026 (contenu privé, chargé depuis Firebase) -->
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-800 mb-3">🗂️ Bilan et archives</h2>
+            <div class="menu-sub"><button type="button" onclick="switchTab('bilan-mois')">Bilan du mois</button><button type="button" onclick="switchTab('bilan')" class="is-active" aria-current="page">Bilan 2026</button></div>
             <div id="subtab-bilan-2026" class="space-y-6">
                 <div id="bilan26-content" class="space-y-6"></div>
                 <div id="bilan26-crop" class="hidden fixed inset-0 m-0! z-[105] bg-slate-900/80 items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Recadrer la photo">
@@ -992,6 +989,8 @@
 
         <!-- ================= PAGE : ESPACE NAHIL (ouverte depuis le menu du compte) ================= -->
         <section id="bilan-mois" class="tab-content">
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-800 mb-3">🗂️ Bilan et archives</h2>
+            <div class="menu-sub"><button type="button" onclick="switchTab('bilan-mois')" class="is-active" aria-current="page">Bilan du mois</button><button type="button" onclick="switchTab('bilan')">Bilan 2026</button></div>
             <div id="bilan-mois-root" class="space-y-4"></div>
         </section>
 

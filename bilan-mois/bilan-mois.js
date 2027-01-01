@@ -212,7 +212,7 @@
         var arrow = function (step, label, sign, off) {
             return '<button type="button" onclick="moveBilanMois(' + step + ')" aria-label="' + label + '" class="w-9 h-9 rounded-full bg-indigo-50 text-indigo-600 font-bold disabled:opacity-30"' + (off ? ' disabled' : '') + '>' + sign + '</button>';
         };
-        root.innerHTML = '<div class="flex items-center justify-between gap-2"><h2 class="text-xl sm:text-2xl font-bold text-slate-800">🗓️ Bilan du mois</h2></div>' +
+        root.innerHTML =
             '<div class="flex items-center justify-center gap-4">' + arrow(-1, 'Mois précédent', '‹', shown <= FIRST) +
             '<div class="text-base font-bold text-slate-700 capitalize w-44 text-center">' + name(shown) + '</div>' + arrow(1, 'Mois suivant', '›', shown >= now) + '</div>' +
             (shown === now ? '<p class="text-center text-xs text-slate-400">Mois en cours, chiffres arrêtés à aujourd\'hui.</p>' : '') +
