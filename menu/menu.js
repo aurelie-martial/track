@@ -74,15 +74,12 @@
         var nav = document.createElement('nav');
         nav.id = 'menu-principal';
         nav.setAttribute('aria-label', 'Menu principal');
-        var top = nav.cloneNode();
-        top.id = 'menu-principal-large';
         ITEMS.forEach(function (item) {
             var html = '<span class="menu-icon">' + item.icon + '</span><span>' + item.label + '</span>';
             nav.appendChild(button(html, item.tabs, function () { go(item); }, ''));
-            top.appendChild(button(html, item.tabs, function () { go(item); }, ''));
         });
         old.style.display = 'none';
-        old.parentNode.insertBefore(top, old);
+        old.parentNode.classList.add('menu-ancienne-zone'); // pour resserrer l'en-tête
         document.body.appendChild(nav);
 
         first.parentNode.insertBefore(selector(['habit-tracker', 'bilan-mois', 'bilan'],
