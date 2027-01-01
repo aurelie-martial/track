@@ -175,25 +175,19 @@
                 return '<td class="p-0.5"><div class="rounded-md py-1 text-center ' + (cls ? cls(c) : 'bg-slate-50 text-slate-700') + '">' + (c === null ? '·' : c) + '</div></td>';
             }).join('') + '</tr>';
         };
-        var color = function (r) {
-            return r === null ? 'bg-slate-50 text-slate-300' : r >= 80 ? 'bg-emerald-100 text-emerald-800' : r >= 50 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700';
+        // Plus la case est foncée, plus l'habitude a été faite de jours dans le mois.
+        var color = function (v) {
+            var n = v === null ? null : parseInt(v, 10);
+            return n === null ? 'bg-slate-50 text-slate-300' : n >= 20 ? 'bg-indigo-200 text-slate-800' : n >= 10 ? 'bg-indigo-100 text-slate-800' : n > 0 ? 'bg-indigo-50 text-slate-700' : 'bg-slate-50 text-slate-500';
         };
         var rows = {}, order = [];
         months.forEach(function (m, k) {
             habits(m).forEach(function (h) {
                 var id = h.category + '|' + h.title;
                 if (!rows[id]) { rows[id] = { title: h.title, rates: months.map(function () { return null; }) }; order.push(id); }
-                rows[id].rates[k] = h.rate;
+                rows[id].rates[k] = h.done + ' j';
             });
         });
-        // « Installée » ou « stagne » : les 3 derniers mois, tous remplis, du même côté du seuil.
-        var lasting = function (test) {
-            return order.filter(function (id) {
-                var last = rows[id].rates.slice(-3);
-                return last.length === 3 && last.every(function (r) { return r !== null && test(r); });
-            }).map(function (id) { return escapeMealText(rows[id].title); }).join(' · ');
-        };
-        var solid = lasting(function (r) { return r >= 80; }), stuck = lasting(function (r) { return r < 50; });
         var table = '<table class="w-full table-fixed text-xs"><thead><tr><th class="w-24 sm:w-48"></th>' + months.map(function (m) {
             return '<th class="font-semibold text-slate-400 py-1">' + monthsShortList[m % 12] + '</th>';
         }).join('') + '</tr></thead><tbody>' +
@@ -201,9 +195,7 @@
             line('Poids moyen', months.map(function (m) { var w = body(m, 'weight'); return w ? num(w.mean) : null; })) +
             order.map(function (id) { return line(escapeMealText(rows[id].title), rows[id].rates, color); }).join('') + '</tbody></table>';
         return block('📈 Évolution sur ' + months.length + ' mois', 'text-indigo-600', table +
-            compare('Habitudes : réussite en %. Vert à partir de 80, rouge sous 50.') +
-            (solid ? '<div class="text-sm text-slate-700">✅ <b>Bien installées depuis 3 mois :</b> ' + solid + '</div>' : '') +
-            (stuck ? '<div class="text-sm text-slate-700">🔁 <b>À reformuler (sous 50 % depuis 3 mois) :</b> ' + stuck + '</div>' : ''));
+            compare('Habitudes : nombre de jours faits dans le mois.'));
     }
 
     window.renderBilanMois = function () {
